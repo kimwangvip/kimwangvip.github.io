@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.17">
+<link rel="stylesheet" href="assets/css/common.css?v=2.18">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -97,6 +97,11 @@ h1 .tw{color:var(--purple2);}
 .pattern-tile{width:56px; height:56px; border-radius:18px; background:#fff; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:900;}
 .pattern-options{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:18px;}
 .option-btn{font-family:inherit; min-width:64px; border:2px solid var(--line); background:#fff; border-radius:18px; padding:14px 16px; font-size:24px; font-weight:900; cursor:pointer; color:var(--ink);}
+.guess-hint-bar{display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap; margin-top:4px;}
+.hint-toggle{font-family:inherit; border:2px solid var(--line); background:#fff; color:var(--ink2); border-radius:20px; padding:9px 14px; cursor:pointer; font-weight:700;}
+.hint-toggle.on{background:var(--green); border-color:var(--green); color:#fff;}
+.hint-range{display:none; font-weight:800; font-size:16px; color:var(--ink); background:#f1f8ec; border:1.5px dashed #8ce99a; border-radius:14px; padding:8px 14px;}
+.hint-range.show{display:inline-block;}
 .guess-input{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:16px 0;}
 .guess-input input{width:120px; border:2px solid var(--line); border-radius:16px; padding:12px 14px; font-size:20px; text-align:center; font-family:inherit; outline:none;}
 .history-row{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:14px;}
@@ -155,7 +160,7 @@ h1 .tw{color:var(--purple2);}
     <button class="game-card guess" data-game="guess">
       <div class="icon">🎯</div>
       <h2>猜数字</h2>
-      <p>电脑心里想了一个 1 到 100 的数字，根据“大了”“小了”的提示猜出来。</p>
+      <p>电脑心里想了一个 1 到 100 的数字，根据“大了”“小了”的提示猜出来。可以打开“提示范围”，一步步缩小要猜的范围。</p>
       <div class="tags"><span class="tag">大小比较</span><span class="tag">推理</span><span class="tag">单人</span></div>
     </button>
   </div>
@@ -239,6 +244,10 @@ h1 .tw{color:var(--purple2);}
       <button class="btn secondary" id="backFromGuess">返回游戏</button>
     </div>
     <div class="status" id="guessStatus">我想好了一个 1～100 的数字，你来猜吧！</div>
+    <div class="guess-hint-bar">
+      <button class="hint-toggle" id="guessHintToggle" type="button" aria-pressed="false">💡 显示提示范围：关</button>
+      <span class="hint-range" id="guessRange">提示范围：0～100</span>
+    </div>
     <div class="guess-input">
       <input type="number" id="guessInput" min="1" max="100" placeholder="1～100">
       <button class="btn" id="guessSubmit">猜一下</button>
@@ -626,13 +635,30 @@ h1 .tw{color:var(--purple2);}
 
   /* ---------- 猜数字 ---------- */
   var guessAnswer = Math.floor(Math.random()*100)+1, guessTries = 0;
+  var guessLow = 0, guessHigh = 100, guessHintOn = false;
   var guessInput = document.getElementById('guessInput');
   var guessStatus = document.getElementById('guessStatus');
   var guessHistory = document.getElementById('guessHistory');
+  var guessRange = document.getElementById('guessRange');
+  var guessHintToggle = document.getElementById('guessHintToggle');
+  function renderGuessRange(){
+    guessRange.textContent = '提示范围：' + guessLow + '～' + guessHigh;
+    guessRange.classList.toggle('show', guessHintOn);
+    guessInput.placeholder = guessHintOn ? (guessLow + '～' + guessHigh) : '1～100';
+  }
+  function toggleGuessHint(){
+    guessHintOn = !guessHintOn;
+    guessHintToggle.textContent = '💡 显示提示范围：' + (guessHintOn ? '开' : '关');
+    guessHintToggle.classList.toggle('on', guessHintOn);
+    guessHintToggle.setAttribute('aria-pressed', guessHintOn ? 'true' : 'false');
+    renderGuessRange();
+  }
   function resetGuess(){
     guessAnswer = Math.floor(Math.random()*100)+1; guessTries = 0;
+    guessLow = 0; guessHigh = 100;
     guessHistory.innerHTML = ''; guessInput.value = '';
     guessStatus.textContent = '我想好了一个 1～100 的数字，你来猜吧！';
+    renderGuessRange();
   }
   function submitGuess(){
     var v = Number(guessInput.value);
@@ -644,9 +670,13 @@ h1 .tw{color:var(--purple2);}
       guessHistory.appendChild(chip); setTimeout(resetGuess, 1200); return;
     }
     var hint = v > guessAnswer ? '大了' : '小了';
+    if(v > guessAnswer){ guessHigh = Math.min(guessHigh, v); } else { guessLow = Math.max(guessLow, v); }
     chip.textContent = v + ' · ' + hint; guessHistory.appendChild(chip);
-    guessStatus.textContent = hint + '，再猜一次！'; guessInput.value = ''; guessInput.focus();
+    guessStatus.textContent = hint + '，再猜一次！';
+    guessInput.value = ''; renderGuessRange(); guessInput.focus();
   }
+  guessHintToggle.addEventListener('click', toggleGuessHint);
+  renderGuessRange();
   document.getElementById('guessSubmit').addEventListener('click', submitGuess);
   guessInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitGuess(); });
 })();
