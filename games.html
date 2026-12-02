@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.25">
+<link rel="stylesheet" href="assets/css/common.css?v=2.26">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -117,6 +117,14 @@ h1 .tw{color:var(--purple2);}
 .police-tk.cop{background:radial-gradient(circle at 34% 28%,#8fd2ff,#2f6fe0); border:2px solid #fff; z-index:3;}
 .police-tk.thief{background:radial-gradient(circle at 34% 28%,#ffb3cc,#e64980); border:2px solid #fff;}
 .police-tk.gone{opacity:0; transform:translate(-50%,-50%) scale(.4);}
+.police-tk.active{animation:tkBob 1.1s ease-in-out infinite;}
+.police-tk.cop.active{box-shadow:0 0 0 3px #fff,0 0 16px 5px rgba(47,111,224,.6);}
+.police-tk.thief.active{box-shadow:0 0 0 3px #fff,0 0 16px 5px rgba(230,73,128,.6);}
+@keyframes tkBob{0%,100%{transform:translate(-50%,-50%) scale(1);}50%{transform:translate(-50%,-50%) scale(1.12);}}
+.police-legend span{transition:color .15s, transform .15s; transform-origin:center;}
+.police-legend span.on{transform:scale(1.16);}
+.police-legend #lgCop.on{color:#2f6fe0;}
+.police-legend #lgThief.on{color:#e64980;}
 .police-mode{display:flex; gap:8px; justify-content:center; margin:0 0 12px;}
 .police-mode button{font-family:inherit; font-size:14px; font-weight:800; border-radius:999px; border:2px solid var(--line); background:#fff; color:var(--ink2); padding:8px 14px; cursor:pointer; transition:all .15s;}
 .police-mode button.on{background:#339af0; border-color:#339af0; color:#fff; box-shadow:0 4px 10px rgba(51,154,240,.28);}
@@ -301,7 +309,7 @@ h1 .tw{color:var(--purple2);}
       <div class="score-box"><div class="label">已走步数</div><div class="num" id="policeStep">0</div></div>
       <div class="score-box" id="policeBestBox"><div class="label">最少步数</div><div class="num" id="policeBest">—</div></div>
     </div>
-    <div class="police-legend"><span>👮 警察</span><span>🦹 小偷</span></div>
+    <div class="police-legend"><span id="lgCop">👮 警察</span><span id="lgThief">🦹 小偷</span></div>
     <div class="police-map" id="policeMap">
       <svg id="policeSvg" viewBox="0 0 320 340" aria-label="警察抓小偷地图"></svg>
       <div class="police-tk cop" id="tkCop">👮</div>
@@ -821,10 +829,20 @@ h1 .tw{color:var(--purple2);}
     return pNeighbors(pThief).filter(function(x){ return x !== pCop && x !== pPrev; });
   }
 
+  // 小偷这样走之后还有没有退路（去掉警察格和来路格）
+  function pEscapeAfter(id, from){
+    return pNeighbors(id).filter(function(y){ return y !== pCop && y !== from; });
+  }
+  // 只允许不会把自己走进死路的步；若一步都走不了，说明已被堵死
+  function pThiefMoves(){
+    var opts = pThiefOptions();
+    return opts.filter(function(x){ return pEscapeAfter(x, pThief).length > 0; });
+  }
+
   function pCanMove(id){
     if(pOver || pBusy) return false;
     if(pTurn === 'cop') return pNeighbors(pCop).indexOf(id) >= 0;
-    return pNeighbors(pThief).indexOf(id) >= 0 && id !== pCop && id !== pPrev;
+    return pThiefMoves().indexOf(id) >= 0;
   }
 
   function placeTokens(){
@@ -843,6 +861,12 @@ h1 .tw{color:var(--purple2);}
     });
     pStepEl.textContent = pRounds;
     pBestEl.textContent = pBest ? pBest : '—';
+    var copTurn = !pOver && !pBusy && (pMode === 'ai' || pTurn === 'cop');
+    var thiefTurn = !pOver && !pBusy && pMode === 'duo' && pTurn === 'thief';
+    tkCop.classList.toggle('active', copTurn);
+    tkThief.classList.toggle('active', thiefTurn);
+    document.getElementById('lgCop').classList.toggle('on', copTurn);
+    document.getElementById('lgThief').classList.toggle('on', thiefTurn);
   }
 
   function pDistance(from){
@@ -858,7 +882,7 @@ h1 .tw{color:var(--purple2);}
   }
 
   function thiefChoose(){
-    var opts = pThiefOptions();
+    var opts = pThiefMoves();
     if(!opts.length) return null;
     if(Math.random() < 0.25) return opts[Math.floor(Math.random() * opts.length)];
     var dc = pDistance(pCop);
@@ -885,7 +909,7 @@ h1 .tw{color:var(--purple2);}
       pWin(pMode === 'duo' ? '🎉 警察赢啦！' + pRounds + ' 步追上小偷' : '🎉 抓到小偷啦！' + pRounds + ' 步');
       return;
     }
-    if(!pThiefOptions().length){
+    if(!pThiefMoves().length){
       pWin(pMode === 'duo' ? '🎉 警察赢啦！' + pRounds + ' 步把小偷堵住' : '🎉 小偷被堵住啦！' + pRounds + ' 步');
       return;
     }
@@ -905,7 +929,7 @@ h1 .tw{color:var(--purple2);}
       pPrev = pThief; pThief = next;
       pBusy = false;
       placeTokens();
-      if(!pThiefOptions().length){ pWin('🎉 小偷被堵住啦！' + pRounds + ' 步'); return; }
+      if(!pThiefMoves().length){ pWin('🎉 小偷被堵住啦！' + pRounds + ' 步'); return; }
       pStatusEl.textContent = '轮到你走啦，点闪烁的圆圈';
       paintPolice();
     }, 420);
@@ -921,7 +945,7 @@ h1 .tw{color:var(--purple2);}
     pPrev = pThief; pThief = id; pRounds += 1;
     placeTokens();
     pTurn = 'cop';
-    if(!pThiefOptions().length){
+    if(!pThiefMoves().length){
       pWin('🎉 警察赢啦！' + pRounds + ' 步把小偷堵住');
       return;
     }
