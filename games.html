@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.28">
+<link rel="stylesheet" href="assets/css/common.css?v=2.29">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -353,7 +353,7 @@ h1 .tw{color:var(--purple2);}
   });
   ['backFrom2048','backFromTic','backFromMemo','backFromMatch','backFromSlide','backFromPattern','backFromGuess','backFromPolice'].forEach(function(id){
     document.getElementById(id).addEventListener('click', function(){
-      if(id === 'backFromPolice') pTimerStop();
+      if(id === 'backFromPolice'){ pGen += 1; pTimerStop(); }
       showPanel('');
     });
   });
@@ -790,7 +790,7 @@ h1 .tw{color:var(--purple2);}
   Object.keys(PMAP.nodes).forEach(function(k){ pAdj[k] = []; });
   PMAP.edges.forEach(function(e){ pAdj[e[0]].push(e[1]); pAdj[e[1]].push(e[0]); });
 
-  var pMode = 'ai', pTurn = 'cop';
+  var pMode = 'ai', pTurn = 'cop', pGen = 0, pLockUntil = 0;
   var pCop = 'A', pThief = 'C', pPrev = null, pRounds = 0, pOver = false, pBusy = false;
   var pBest = loadGameHigh('bao_high_police_chase', 0);
   var pSvg = document.getElementById('policeSvg');
@@ -869,6 +869,8 @@ h1 .tw{color:var(--purple2);}
       if(!g) return;
       var id = g.getAttribute('data-node');
       if(!pCanMove(id)) return;
+      if(Date.now() < pLockUntil) return;      // 防手快点两下，一下走两步
+      pLockUntil = Date.now() + 200;
       if(pTurn === 'cop') moveCop(id); else moveThiefByHand(id);
     });
   }
@@ -993,8 +995,9 @@ h1 .tw{color:var(--purple2);}
     pBusy = true;
     pStatusEl.textContent = '小偷要跑了…';
     paintPolice();
+    var gen = pGen;
     setTimeout(function(){
-      if(pOver) return;
+      if(pOver || gen !== pGen) return;   // 棋盘已重开/切模式，这步作废
       var next = thiefChoose();
       if(!next){ pWin('🎉 小偷走不动了，被堵住！' + pRounds + ' 步'); return; }
       pPrev = pThief; pThief = next;
@@ -1031,6 +1034,7 @@ h1 .tw{color:var(--purple2);}
   }
 
   function resetPolice(){
+    pGen += 1;            // 作废还在路上的电脑走子
     pCop = 'A'; pThief = 'C'; pPrev = null; pRounds = 0; pOver = false; pBusy = false;
     pTimerStart();
     tkThief.classList.remove('gone');
