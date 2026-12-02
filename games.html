@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.29">
+<link rel="stylesheet" href="assets/css/common.css?v=2.30">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -113,7 +113,7 @@ h1 .tw{color:var(--purple2);}
 .police-ring{fill:none; stroke:#ff8fab; stroke-width:2.6; stroke-dasharray:7 7; opacity:0; pointer-events:none; transform-box:fill-box; transform-origin:center;}
 .police-ring.show{opacity:1; animation:policePulse 1.2s ease-in-out infinite;}
 @keyframes policePulse{0%,100%{opacity:.25; transform:scale(.94);}50%{opacity:.95; transform:scale(1.06);}}
-.police-tk{position:absolute; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; line-height:1; transform:translate(-50%,-50%); transition:left .28s ease, top .28s ease; pointer-events:none; box-shadow:0 3px 7px rgba(23,43,77,.22);}
+.police-tk{position:absolute; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; line-height:1; transform:translate(-50%,-50%); pointer-events:none; box-shadow:0 3px 7px rgba(23,43,77,.22);}
 .police-tk.cop{background:radial-gradient(circle at 34% 28%,#8fd2ff,#2f6fe0); border:2px solid #fff; z-index:3;}
 .police-tk.thief{background:radial-gradient(circle at 34% 28%,#ffb3cc,#e64980); border:2px solid #fff;}
 .police-tk.gone{opacity:0; transform:translate(-50%,-50%) scale(.4);}
@@ -820,6 +820,20 @@ h1 .tw{color:var(--purple2);}
     return e;
   }
 
+  /* 点错圈时的口头提示（显示在图例下方的提示行，1.5 秒后恢复） */
+  var pHintTimer = null;
+  function pTipBase(){
+    return pMode === 'duo'
+      ? '两个人轮流点：先帮小偷逃，再当警察追；不能走进对方站的圈'
+      : '六个圆，每次沿线走一格；不能走进对方站的圈';
+  }
+  function pHint(msg){
+    var el = document.getElementById('policeTip');
+    el.textContent = msg;
+    if(pHintTimer) clearTimeout(pHintTimer);
+    pHintTimer = setTimeout(function(){ pHintTimer = null; el.textContent = pTipBase(); }, 1500);
+  }
+
   /* 追捕时限：时间到还没抓到，就算小偷跑掉了 */
   var pLimit = 60, pLeft = 60, pTick = null, pDeadline = 0;
   function pTimerStop(){ if(pTick){ clearInterval(pTick); pTick = null; } }
@@ -868,9 +882,15 @@ h1 .tw{color:var(--purple2);}
       var g = ev.target.closest ? ev.target.closest('g[data-node]') : null;
       if(!g) return;
       var id = g.getAttribute('data-node');
-      if(!pCanMove(id)) return;
+      if(!pCanMove(id)){
+        if(!pOver && !pBusy){
+          if(pTurn === 'thief' && id === pCop) pHint('这一格是警察站的，小偷过不去哦');
+          else pHint('换一个亮着的圈吧');
+        }
+        return;
+      }
       if(Date.now() < pLockUntil) return;      // 防手快点两下，一下走两步
-      pLockUntil = Date.now() + 200;
+      pLockUntil = Date.now() + 400;
       if(pTurn === 'cop') moveCop(id); else moveThiefByHand(id);
     });
   }
@@ -956,14 +976,21 @@ h1 .tw{color:var(--purple2);}
     var opts = pThiefMoves();
     if(!opts.length) return null;
     if(!PVAL) buildPVal();
-    var best = -1, pick = [];
+    var best = -1, pick = [], dc = pDistance(pCop);
     opts.forEach(function(x){
       var v = PVAL[pCop + x];
       if(v === undefined) v = 99;
       if(v > best){ best = v; pick = [x]; }
       else if(v === best){ pick.push(x); }
     });
-    return pick[Math.floor(Math.random() * pick.length)];
+    // 同样能活最久的走法里，挑离警察最远的那个，看着就像在逃
+    var far = -1, pickFar = [];
+    pick.forEach(function(x){
+      var f = dc[x] === undefined ? 0 : dc[x];
+      if(f > far){ far = f; pickFar = [x]; }
+      else if(f === far){ pickFar.push(x); }
+    });
+    return pickFar[Math.floor(Math.random() * pickFar.length)];
   }
 
   function pWin(text){
@@ -1003,6 +1030,7 @@ h1 .tw{color:var(--purple2);}
       pPrev = pThief; pThief = next;
       pBusy = false;
       placeTokens();
+      if(pThief === pCop){ pWin('🎉 抓到小偷啦！' + pRounds + ' 步'); return; }
       if(!pThiefMoves().length){ pWin('🎉 小偷被堵住啦！' + pRounds + ' 步'); return; }
       pStatusEl.textContent = '轮到你走啦，点闪烁的圆圈';
       paintPolice();
@@ -1019,6 +1047,7 @@ h1 .tw{color:var(--purple2);}
     pPrev = pThief; pThief = id; pRounds += 1;
     placeTokens();
     pTurn = 'cop';
+    if(pThief === pCop){ pWin(pMode === 'duo' ? '🎉 警察赢啦！' + pRounds + ' 步追上小偷' : '🎉 抓到小偷啦！' + pRounds + ' 步'); return; }
     if(!pThiefMoves().length){
       pWin('🎉 警察赢啦！' + pRounds + ' 步把小偷堵住');
       return;
@@ -1041,9 +1070,8 @@ h1 .tw{color:var(--purple2);}
     pStatusEl.textContent = pMode === 'duo' ? '小偷先走：点闪烁的圆圈，帮 🦹 逃一步' : '点闪烁的圆圈，让警察走一步～';
     pTurn = pMode === 'duo' ? 'thief' : 'cop';
     document.getElementById('policeBestBox').style.display = pMode === 'duo' ? 'none' : '';
-    document.getElementById('policeTip').textContent = pMode === 'duo'
-      ? '两个人轮流点：先帮小偷逃，再当警察追；不能走进对方站的圈'
-      : '六个圆，每次沿线走一格；不能走进对方站的圈';
+    if(pHintTimer){ clearTimeout(pHintTimer); pHintTimer = null; }
+    document.getElementById('policeTip').textContent = pTipBase();
     placeTokens();
     paintPolice();
   }
