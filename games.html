@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.21">
+<link rel="stylesheet" href="assets/css/common.css?v=2.22">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -113,7 +113,7 @@ h1 .tw{color:var(--purple2);}
 .police-ring{fill:none; stroke:#ff8fab; stroke-width:2.6; stroke-dasharray:7 7; opacity:0; pointer-events:none; transform-box:fill-box; transform-origin:center;}
 .police-ring.show{opacity:1; animation:policePulse 1.2s ease-in-out infinite;}
 @keyframes policePulse{0%,100%{opacity:.25; transform:scale(.94);}50%{opacity:.95; transform:scale(1.06);}}
-.police-tk{position:absolute; width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:17px; line-height:1; transform:translate(-50%,-50%); transition:left .28s ease, top .28s ease; pointer-events:none; box-shadow:0 3px 7px rgba(23,43,77,.22);}
+.police-tk{position:absolute; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; line-height:1; transform:translate(-50%,-50%); transition:left .28s ease, top .28s ease; pointer-events:none; box-shadow:0 3px 7px rgba(23,43,77,.22);}
 .police-tk.cop{background:radial-gradient(circle at 34% 28%,#8fd2ff,#2f6fe0); border:2px solid #fff; z-index:3;}
 .police-tk.thief{background:radial-gradient(circle at 34% 28%,#ffb3cc,#e64980); border:2px solid #fff;}
 .police-tk.gone{opacity:0; transform:translate(-50%,-50%) scale(.4);}
@@ -180,7 +180,7 @@ h1 .tw{color:var(--purple2);}
     <button class="game-card police" data-game="police">
       <div class="icon">🚓</div>
       <h2>警察抓小偷</h2>
-      <p>纸上的追逐游戏：你执蓝帽警察，小偷是电脑。轮流沿线走一格，追上去、或把它堵住就赢了！</p>
+      <p>外圈五个圆、中间一个圆，转着圈追。你执蓝帽警察，小偷是电脑，每次沿线走一格，追上或把它堵住就赢！</p>
       <div class="tags"><span class="tag">距离推理</span><span class="tag">观察力</span><span class="tag">单人</span></div>
     </button>
     <button class="game-card guess" data-game="guess">
@@ -300,7 +300,7 @@ h1 .tw{color:var(--purple2);}
       <div class="police-tk cop" id="tkCop">👮</div>
       <div class="police-tk thief" id="tkThief">🦹</div>
     </div>
-    <div class="tip">每次沿线走一格；小偷不能原路返回，被堵住也算你赢</div>
+    <div class="tip">六个圆，每次沿线走一格；小偷不能原路返回</div>
     <div class="guess-again-row">
       <button class="btn secondary" id="policeReset" type="button">🔄 重新开始</button>
     </div>
@@ -746,20 +746,16 @@ h1 .tw{color:var(--purple2);}
   /* ---------- 警察抓小偷（纸面追逃：步进 + 堵死） ---------- */
   var PMAP = {
     nodes: {
-      A:[40,42], B:[122,26], C:[206,30], D:[282,60],
-      E:[26,124], F:[110,108], G:[190,114], H:[274,136],
-      I:[40,208], J:[122,194], K:[200,204], L:[280,218],
-      M:[76,288], N:[162,296], O:[244,298]
+      A:[160,48], B:[278,122], C:[236,282], D:[84,282], E:[42,122], O:[160,176]
     },
-    edges: [['A','B'],['A','E'],['B','C'],['B','F'],['C','D'],['C','G'],['D','H'],['E','F'],['E','I'],
-            ['F','G'],['F','I'],['F','J'],['G','H'],['G','K'],['H','L'],['I','J'],['I','M'],
-            ['J','K'],['J','M'],['K','L'],['K','O'],['M','N'],['N','O']]
+    edges: [['A','B'],['B','C'],['C','D'],['D','E'],['E','A'],
+            ['O','A'],['O','B'],['O','C'],['O','D'],['O','E']]
   };
   var pAdj = {};
   Object.keys(PMAP.nodes).forEach(function(k){ pAdj[k] = []; });
   PMAP.edges.forEach(function(e){ pAdj[e[0]].push(e[1]); pAdj[e[1]].push(e[0]); });
 
-  var pCop = 'A', pThief = 'L', pPrev = null, pRounds = 0, pOver = false, pBusy = false;
+  var pCop = 'A', pThief = 'C', pPrev = null, pRounds = 0, pOver = false, pBusy = false;
   var pBest = loadGameHigh('bao_high_police_chase', 0);
   var pSvg = document.getElementById('policeSvg');
   var pMapEl = document.getElementById('policeMap');
@@ -795,9 +791,9 @@ h1 .tw{color:var(--purple2);}
     });
     Object.keys(PMAP.nodes).forEach(function(id){
       var x = PMAP.nodes[id][0], y = PMAP.nodes[id][1];
-      var ring = pEl('circle', { cx: x, cy: y, r: 21, class: 'police-ring' });
-      var node = pEl('circle', { cx: x, cy: y, r: 15, class: 'police-node' });
-      var hit = pEl('circle', { cx: x, cy: y, r: 27, fill: 'transparent' });
+      var ring = pEl('circle', { cx: x, cy: y, r: 30, class: 'police-ring' });
+      var node = pEl('circle', { cx: x, cy: y, r: 22, class: 'police-node' });
+      var hit = pEl('circle', { cx: x, cy: y, r: 37, fill: 'transparent' });
       hit.style.cursor = 'pointer';
       var g = pEl('g', { 'data-node': id });
       g.appendChild(ring); g.appendChild(node); g.appendChild(hit);
@@ -861,7 +857,7 @@ h1 .tw{color:var(--purple2);}
       var after = pNeighbors(x).filter(function(y){ return y !== pCop && y !== pThief; }).length;
       return { id: x, esc: after, far: dc[x] === undefined ? 0 : dc[x] };
     });
-    scored.sort(function(a, b){ return (b.esc - a.esc) || (b.far - a.far); });
+    scored.sort(function(a, b){ return (b.far - a.far) || (b.esc - a.esc); });
     return scored[0].id;
   }
 
@@ -909,7 +905,7 @@ h1 .tw{color:var(--purple2);}
   }
 
   function resetPolice(){
-    pCop = 'A'; pThief = 'L'; pPrev = null; pRounds = 0; pOver = false; pBusy = false;
+    pCop = 'A'; pThief = 'C'; pPrev = null; pRounds = 0; pOver = false; pBusy = false;
     tkThief.classList.remove('gone');
     pStatusEl.textContent = '点闪烁的圆圈，让警察走一步～';
     paintPolice(); placeTokens();
