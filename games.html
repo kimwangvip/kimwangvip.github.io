@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.19">
+<link rel="stylesheet" href="assets/css/common.css?v=2.20">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -43,6 +43,8 @@ h1 .tw{color:var(--purple2);}
 .slide .icon{background:linear-gradient(180deg,#ffd8a8,#ff922b);}
 .pattern .icon{background:linear-gradient(180deg,#ffa8a8,#ff8787);}
 .guess .icon{background:linear-gradient(180deg,#a9e34b,#69db7c);}
+.police .icon{background:linear-gradient(180deg,#74c0fc,#339af0);}
+.game-card.police::before{background:#339af0;}
 .game-card h2{margin:0 0 8px; font-size:23px;}
 .game-card p{margin:0; color:var(--ink2); line-height:1.7; font-size:15px;}
 .tags{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;}
@@ -103,6 +105,13 @@ h1 .tw{color:var(--purple2);}
 .hint-range{display:none; font-weight:800; font-size:16px; color:var(--ink); background:#f1f8ec; border:1.5px dashed #8ce99a; border-radius:14px; padding:8px 14px;}
 .hint-range.show{display:inline-block;}
 .guess-again-row{display:flex; justify-content:center; margin-top:14px;}
+.police-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:9px; width:min(100%,340px); margin:0 auto;}
+.police-cell{aspect-ratio:1; border-radius:16px; border:2px solid var(--line); background:#fff; font-family:inherit; font-size:19px; font-weight:900; color:var(--ink2); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; transition:transform .1s, background .15s;}
+.police-cell:active{transform:scale(.96);}
+.police-cell.near{background:#d3f9d8; border-color:#8ce99a; color:#2f9e44;}
+.police-cell.warm{background:#fff3bf; border-color:#ffd43b; color:#e67700;}
+.police-cell.far{background:#eef2f7; border-color:#dee2e6; color:#868e96; cursor:default;}
+.police-cell.caught{background:#d3f9d8; border-color:#51cf66; font-size:30px; cursor:default;}
 .guess-input input:disabled{opacity:.55; background:#f6f1ff;}
 .guess-input .btn:disabled{opacity:.55; box-shadow:0 4px 0 #b9a8f0; cursor:default;}
 .guess-input{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:16px 0;}
@@ -161,6 +170,12 @@ h1 .tw{color:var(--purple2);}
       <h2>找规律</h2>
       <p>观察颜色和图形的排列规律，选出问号后面应该出现的那一个。</p>
       <div class="tags"><span class="tag">逻辑推理</span><span class="tag">规律观察</span><span class="tag">单人</span></div>
+    </button>
+    <button class="game-card police" data-game="police">
+      <div class="icon">🚓</div>
+      <h2>警察抓小偷</h2>
+      <p>小偷藏在街区里的某一格。派警察去搜，每次会告诉你离小偷还有几格，范围越搜越小，快把他抓住！</p>
+      <div class="tags"><span class="tag">距离推理</span><span class="tag">观察力</span><span class="tag">单人</span></div>
     </button>
     <button class="game-card guess" data-game="guess">
       <div class="icon">🎯</div>
@@ -262,12 +277,29 @@ h1 .tw{color:var(--purple2);}
       <button class="btn" id="guessAgain" type="button" hidden>🔄 再来一局</button>
     </div>
   </section>
+
+  <section class="panel" id="panelPolice">
+    <div class="panel-head">
+      <h2>🚓 警察抓小偷</h2>
+      <button class="btn secondary" id="backFromPolice">返回游戏</button>
+    </div>
+    <div class="status" id="policeStatus">小偷藏在街区里，点格子派警察去搜～</div>
+    <div class="score-row">
+      <div class="score-box"><div class="label">已搜格子</div><div class="num" id="policeStep">0</div></div>
+      <div class="score-box"><div class="label">最好成绩</div><div class="num" id="policeBest">—</div></div>
+    </div>
+    <div class="police-grid" id="policeGrid"></div>
+    <div class="tip">格子里的小数字＝警察离小偷还有几格，越小越近</div>
+    <div class="guess-again-row">
+      <button class="btn secondary" id="policeReset" type="button">🔄 重新开始</button>
+    </div>
+  </section>
 </div>
 
 <script>
 (function(){
   var grid = document.getElementById('gameGrid');
-  var panels = { g2048: document.getElementById('panel2048'), tic: document.getElementById('panelTic'), memo: document.getElementById('panelMemo'), match: document.getElementById('panelMatch'), slide: document.getElementById('panelSlide'), pattern: document.getElementById('panelPattern'), guess: document.getElementById('panelGuess') };
+  var panels = { g2048: document.getElementById('panel2048'), tic: document.getElementById('panelTic'), memo: document.getElementById('panelMemo'), match: document.getElementById('panelMatch'), slide: document.getElementById('panelSlide'), pattern: document.getElementById('panelPattern'), guess: document.getElementById('panelGuess'), police: document.getElementById('panelPolice') };
   function showPanel(name){
     grid.style.display = name ? 'none' : 'grid';
     Object.keys(panels).forEach(function(k){ panels[k].classList.toggle('show', k === name); });
@@ -276,7 +308,7 @@ h1 .tw{color:var(--purple2);}
     var card = e.target.closest('.game-card');
     if(card) showPanel(card.dataset.game);
   });
-  ['backFrom2048','backFromTic','backFromMemo','backFromMatch','backFromSlide','backFromPattern','backFromGuess'].forEach(function(id){
+  ['backFrom2048','backFromTic','backFromMemo','backFromMatch','backFromSlide','backFromPattern','backFromGuess','backFromPolice'].forEach(function(id){
     document.getElementById(id).addEventListener('click', function(){ showPanel(''); });
   });
 
@@ -699,6 +731,65 @@ h1 .tw{color:var(--purple2);}
   renderGuessRange();
   document.getElementById('guessSubmit').addEventListener('click', submitGuess);
   guessInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitGuess(); });
+
+  /* ---------- 警察抓小偷 ---------- */
+  var POLICE_N = 5, policeThief = 0, policeStepCount = 0, policeOver = false;
+  var policeVisit = [];
+  var policeBest = loadGameHigh('bao_high_police', 0);
+  var policeGridEl = document.getElementById('policeGrid');
+  var policeStatusEl = document.getElementById('policeStatus');
+  var policeStepEl = document.getElementById('policeStep');
+  var policeBestEl = document.getElementById('policeBest');
+
+  function policeDist(i){
+    var r1 = Math.floor(i / POLICE_N), c1 = i % POLICE_N;
+    var r2 = Math.floor(policeThief / POLICE_N), c2 = policeThief % POLICE_N;
+    return Math.abs(r1 - r2) + Math.abs(c1 - c2);
+  }
+  function renderPolice(){
+    policeGridEl.innerHTML = '';
+    for(var i = 0; i < POLICE_N * POLICE_N; i++){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'police-cell'; b.dataset.idx = i;
+      var d = policeVisit[i];
+      if(d === 0){ b.textContent = '🦹'; b.classList.add('caught'); }
+      else if(typeof d === 'number'){
+        b.textContent = d;
+        b.classList.add(d <= 1 ? 'near' : (d <= 3 ? 'warm' : 'far'));
+      }
+      policeGridEl.appendChild(b);
+    }
+    policeBestEl.textContent = policeBest ? policeBest : '—';
+  }
+  function resetPolice(){
+    policeThief = Math.floor(Math.random() * POLICE_N * POLICE_N);
+    policeStepCount = 0; policeOver = false; policeVisit = [];
+    policeStatusEl.textContent = '小偷藏在街区里，点格子派警察去搜～';
+    policeStepEl.textContent = '0';
+    renderPolice();
+  }
+  policeGridEl.addEventListener('click', function(e){
+    var cell = e.target.closest('.police-cell');
+    if(!cell || policeOver) return;
+    var i = Number(cell.dataset.idx);
+    if(typeof policeVisit[i] === 'number') return;
+    policeStepCount += 1;
+    var d = policeDist(i);
+    policeVisit[i] = d;
+    policeStepEl.textContent = policeStepCount;
+    if(d === 0){
+      policeOver = true;
+      policeStatusEl.textContent = '🎉 抓到小偷啦！一共搜了 ' + policeStepCount + ' 个格子';
+      if(!policeBest || policeStepCount < policeBest){
+        policeBest = policeStepCount; saveGameHigh('bao_high_police', policeBest);
+      }
+    } else {
+      policeStatusEl.textContent = '小偷还在 ' + d + ' 格之外 — ' + (d <= 1 ? '就差一步！' : (d <= 3 ? '很近了' : '还远着呢'));
+    }
+    renderPolice();
+  });
+  document.getElementById('policeReset').addEventListener('click', resetPolice);
+  resetPolice();
 })();
 </script>
 </body>
