@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.27">
+<link rel="stylesheet" href="assets/css/common.css?v=2.28">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -791,7 +791,7 @@ h1 .tw{color:var(--purple2);}
   PMAP.edges.forEach(function(e){ pAdj[e[0]].push(e[1]); pAdj[e[1]].push(e[0]); });
 
   var pMode = 'ai', pTurn = 'cop';
-  var pCop = 'B', pThief = 'D', pPrev = null, pRounds = 0, pOver = false, pBusy = false;
+  var pCop = 'A', pThief = 'C', pPrev = null, pRounds = 0, pOver = false, pBusy = false;
   var pBest = loadGameHigh('bao_high_police_chase', 0);
   var pSvg = document.getElementById('policeSvg');
   var pStatusEl = document.getElementById('policeStatus');
@@ -873,18 +873,13 @@ h1 .tw{color:var(--purple2);}
     });
   }
 
+  // 小偷能走的圈 = 所有相邻的圈，只有一个限制：不能走到警察站的圈
   function pThiefOptions(){
-    return pNeighbors(pThief).filter(function(x){ return x !== pCop && x !== pPrev; });
+    return pNeighbors(pThief).filter(function(x){ return x !== pCop; });
   }
-
-  // 小偷这样走之后还有没有退路（去掉警察格和来路格）
-  function pEscapeAfter(id, from){
-    return pNeighbors(id).filter(function(y){ return y !== pCop && y !== from; });
-  }
-  // 只允许不会把自己走进死路的步；若一步都走不了，说明已被堵死
-  function pThiefMoves(){
-    var opts = pThiefOptions();
-    return opts.filter(function(x){ return pEscapeAfter(x, pThief).length > 0; });
+  function pThiefMoves(){ return pThiefOptions(); }
+  function pThiefMovesFrom(t, c){
+    return pNeighbors(t).filter(function(x){ return x !== c; });
   }
 
   function pCanMove(id){
@@ -929,29 +924,21 @@ h1 .tw{color:var(--purple2);}
     return dist;
   }
 
-  // 小偷真正可行的落点：不踩警察、不原路返回、也不把自己走进死路
-  function pThiefSafeFrom(t, c, prev){
-    var opts = pNeighbors(t).filter(function(x){ return x !== c && x !== prev; });
-    return opts.filter(function(x){
-      return pNeighbors(x).filter(function(y){ return y !== c && y !== t; }).length > 0;
-    });
-  }
-
   // 把整盘棋的最优值算出来（状态很少，几毫秒）：值 = 警察还要走几步才能赢
   var PVAL = null;
   function buildPVal(){
-    var INF = 99, K = {}, keys = [], ids = Object.keys(PMAP.nodes);
-    ids.forEach(function(c){ ids.forEach(function(t){ if(c !== t){ ids.concat(['-']).forEach(function(p){ K[c + t + p] = INF; keys.push(c + t + p); }); } }); });
-    for(var it = 0; it < 40; it++){
+    var INF = 99, K = {}, ids = Object.keys(PMAP.nodes);
+    ids.forEach(function(c){ ids.forEach(function(t){ if(c !== t) K[c + t] = INF; }); });
+    for(var it = 0; it < 60; it++){
       var changed = false;
-      keys.forEach(function(k){
-        var c = k[0], t = k[1], p = k[2] === '-' ? null : k[2], best = INF;
+      Object.keys(K).forEach(function(k){
+        var c = k[0], t = k[1], best = INF;
         pNeighbors(c).forEach(function(n){
           var v;
           if(n === t){ v = 1; }
           else {
-            var o = pThiefSafeFrom(t, n, p);
-            v = o.length ? 1 + Math.max.apply(null, o.map(function(x){ return K[n + x + t]; })) : 1;
+            var o = pThiefMovesFrom(t, n);
+            v = o.length ? 1 + Math.max.apply(null, o.map(function(x){ return K[n + x]; })) : 1;
           }
           if(v < best) best = v;
         });
@@ -969,7 +956,7 @@ h1 .tw{color:var(--purple2);}
     if(!PVAL) buildPVal();
     var best = -1, pick = [];
     opts.forEach(function(x){
-      var v = PVAL[pCop + x + pThief];
+      var v = PVAL[pCop + x];
       if(v === undefined) v = 99;
       if(v > best){ best = v; pick = [x]; }
       else if(v === best){ pick.push(x); }
@@ -1044,15 +1031,15 @@ h1 .tw{color:var(--purple2);}
   }
 
   function resetPolice(){
-    pCop = 'B'; pThief = 'D'; pPrev = null; pRounds = 0; pOver = false; pBusy = false;
+    pCop = 'A'; pThief = 'C'; pPrev = null; pRounds = 0; pOver = false; pBusy = false;
     pTimerStart();
     tkThief.classList.remove('gone');
     pStatusEl.textContent = pMode === 'duo' ? '小偷先走：点闪烁的圆圈，帮 🦹 逃一步' : '点闪烁的圆圈，让警察走一步～';
     pTurn = pMode === 'duo' ? 'thief' : 'cop';
     document.getElementById('policeBestBox').style.display = pMode === 'duo' ? 'none' : '';
     document.getElementById('policeTip').textContent = pMode === 'duo'
-      ? '两个人轮流点：先帮小偷逃，再当警察追；走死路会被堵住'
-      : '六个圆，每次沿线走一格；小偷不会原路返回';
+      ? '两个人轮流点：先帮小偷逃，再当警察追；不能走进对方站的圈'
+      : '六个圆，每次沿线走一格；不能走进对方站的圈';
     placeTokens();
     paintPolice();
   }
