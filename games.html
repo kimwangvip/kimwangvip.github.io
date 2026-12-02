@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.24">
+<link rel="stylesheet" href="assets/css/common.css?v=2.25">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -307,7 +307,7 @@ h1 .tw{color:var(--purple2);}
       <div class="police-tk cop" id="tkCop">👮</div>
       <div class="police-tk thief" id="tkThief">🦹</div>
     </div>
-    <div class="tip">六个圆，每次沿线走一格；小偷不能原路返回</div>
+    <div class="tip" id="policeTip">六个圆，每次沿线走一格；小偷不能原路返回</div>
     <div class="guess-again-row">
       <button class="btn secondary" id="policeReset" type="button">🔄 重新开始</button>
     </div>
@@ -941,6 +941,9 @@ h1 .tw{color:var(--purple2);}
     pStatusEl.textContent = pMode === 'duo' ? '小偷先走：点闪烁的圆圈，帮 🦹 逃一步' : '点闪烁的圆圈，让警察走一步～';
     pTurn = pMode === 'duo' ? 'thief' : 'cop';
     document.getElementById('policeBestBox').style.display = pMode === 'duo' ? 'none' : '';
+    document.getElementById('policeTip').textContent = pMode === 'duo'
+      ? '两个人轮流点：先帮小偷逃，再当警察追；走死路会被堵住'
+      : '六个圆，每次沿线走一格；小偷不会原路返回';
     placeTokens();
     paintPolice();
   }
