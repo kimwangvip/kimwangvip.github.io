@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.22">
+<link rel="stylesheet" href="assets/css/common.css?v=2.23">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -117,6 +117,9 @@ h1 .tw{color:var(--purple2);}
 .police-tk.cop{background:radial-gradient(circle at 34% 28%,#8fd2ff,#2f6fe0); border:2px solid #fff; z-index:3;}
 .police-tk.thief{background:radial-gradient(circle at 34% 28%,#ffb3cc,#e64980); border:2px solid #fff;}
 .police-tk.gone{opacity:0; transform:translate(-50%,-50%) scale(.4);}
+.police-mode{display:flex; gap:8px; justify-content:center; margin:0 0 12px;}
+.police-mode button{font-family:inherit; font-size:14px; font-weight:800; border-radius:999px; border:2px solid var(--line); background:#fff; color:var(--ink2); padding:8px 14px; cursor:pointer; transition:all .15s;}
+.police-mode button.on{background:#339af0; border-color:#339af0; color:#fff; box-shadow:0 4px 10px rgba(51,154,240,.28);}
 .police-legend{display:flex; justify-content:center; gap:26px; margin:2px 0 10px; font-size:15px; font-weight:800; color:var(--ink2);}
 .guess-input input:disabled{opacity:.55; background:#f6f1ff;}
 .guess-input .btn:disabled{opacity:.55; box-shadow:0 4px 0 #b9a8f0; cursor:default;}
@@ -289,12 +292,16 @@ h1 .tw{color:var(--purple2);}
       <h2>🚓 警察抓小偷</h2>
       <button class="btn secondary" id="backFromPolice">返回游戏</button>
     </div>
+    <div class="police-mode" id="policeMode">
+      <button type="button" data-mode="ai" class="on">🤖 跟电脑玩</button>
+      <button type="button" data-mode="duo">👫 两个人玩</button>
+    </div>
     <div class="status" id="policeStatus">点闪烁的圆圈，让警察走一步～</div>
     <div class="score-row">
       <div class="score-box"><div class="label">已走步数</div><div class="num" id="policeStep">0</div></div>
-      <div class="score-box"><div class="label">最少步数</div><div class="num" id="policeBest">—</div></div>
+      <div class="score-box" id="policeBestBox"><div class="label">最少步数</div><div class="num" id="policeBest">—</div></div>
     </div>
-    <div class="police-legend"><span>👮 你</span><span>🦹 电脑小偷</span></div>
+    <div class="police-legend"><span>👮 警察</span><span>🦹 小偷</span></div>
     <div class="police-map" id="policeMap">
       <svg id="policeSvg" viewBox="0 0 320 340" aria-label="警察抓小偷地图"></svg>
       <div class="police-tk cop" id="tkCop">👮</div>
@@ -743,25 +750,26 @@ h1 .tw{color:var(--purple2);}
   document.getElementById('guessSubmit').addEventListener('click', submitGuess);
   guessInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitGuess(); });
 
-  /* ---------- 警察抓小偷（纸面追逃：步进 + 堵死） ---------- */
+  /* ---------- 警察抓小偷（纸上追逃，可双人） ---------- */
   var PMAP = {
     nodes: {
       A:[160,48], B:[278,122], C:[236,282], D:[84,282], E:[42,122], O:[160,176]
     },
     edges: [['A','B'],['B','C'],['C','D'],['D','E'],['E','A'],
-            ['O','A'],['O','B'],['O','C'],['O','D'],['O','E']]
+            ['O','A'],['O','C'],['O','D']]
   };
   var pAdj = {};
   Object.keys(PMAP.nodes).forEach(function(k){ pAdj[k] = []; });
   PMAP.edges.forEach(function(e){ pAdj[e[0]].push(e[1]); pAdj[e[1]].push(e[0]); });
 
+  var pMode = 'ai', pTurn = 'cop';
   var pCop = 'A', pThief = 'C', pPrev = null, pRounds = 0, pOver = false, pBusy = false;
   var pBest = loadGameHigh('bao_high_police_chase', 0);
   var pSvg = document.getElementById('policeSvg');
-  var pMapEl = document.getElementById('policeMap');
   var pStatusEl = document.getElementById('policeStatus');
   var pStepEl = document.getElementById('policeStep');
   var pBestEl = document.getElementById('policeBest');
+  var pModeEl = document.getElementById('policeMode');
   var tkCop = document.getElementById('tkCop');
   var tkThief = document.getElementById('tkThief');
   var pNodeEls = {}, pRingEls = {};
@@ -769,11 +777,11 @@ h1 .tw{color:var(--purple2);}
   function pNeighbors(id){ return pAdj[id] || []; }
 
   function pWobble(a, b, k){
-    var x1 = PMAP.nodes[a][0], y1 = PMAP.nodes[a][1];
-    var x2 = PMAP.nodes[b][0], y2 = PMAP.nodes[b][1];
+    var n1 = PMAP.nodes[a], n2 = PMAP.nodes[b];
+    var x1 = n1[0], y1 = n1[1], x2 = n2[0], y2 = n2[1];
     var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
     var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy) || 1;
-    var off = (k % 2 ? 1 : -1) * (6 + (k % 3));
+    var off = (k % 2 ? 1 : -1) * (5 + (k % 3));
     return 'M' + x1 + ' ' + y1 + ' Q' + (mx - dy / len * off).toFixed(1) + ' ' + (my + dx / len * off).toFixed(1) + ' ' + x2 + ' ' + y2;
   }
 
@@ -804,14 +812,19 @@ h1 .tw{color:var(--purple2);}
       var g = ev.target.closest ? ev.target.closest('g[data-node]') : null;
       if(!g) return;
       var id = g.getAttribute('data-node');
-      if(!pCanCopMove(id)) return;
-      moveCop(id);
+      if(!pCanMove(id)) return;
+      if(pTurn === 'cop') moveCop(id); else moveThiefByHand(id);
     });
   }
 
-  function pCanCopMove(id){
+  function pThiefOptions(){
+    return pNeighbors(pThief).filter(function(x){ return x !== pCop && x !== pPrev; });
+  }
+
+  function pCanMove(id){
     if(pOver || pBusy) return false;
-    return pNeighbors(pCop).indexOf(id) >= 0;
+    if(pTurn === 'cop') return pNeighbors(pCop).indexOf(id) >= 0;
+    return pNeighbors(pThief).indexOf(id) >= 0 && id !== pCop && id !== pPrev;
   }
 
   function placeTokens(){
@@ -824,7 +837,7 @@ h1 .tw{color:var(--purple2);}
 
   function paintPolice(){
     Object.keys(pNodeEls).forEach(function(id){
-      var can = pCanCopMove(id);
+      var can = pCanMove(id);
       pNodeEls[id].classList.toggle('can', can);
       pRingEls[id].classList.toggle('show', can);
     });
@@ -832,7 +845,7 @@ h1 .tw{color:var(--purple2);}
     pBestEl.textContent = pBest ? pBest : '—';
   }
 
-  function pDistance(from, to){
+  function pDistance(from){
     var dist = {}, q = [from];
     dist[from] = 0;
     while(q.length){
@@ -844,15 +857,11 @@ h1 .tw{color:var(--purple2);}
     return dist;
   }
 
-  function thiefOptions(){
-    return pNeighbors(pThief).filter(function(x){ return x !== pCop && x !== pPrev; });
-  }
-
   function thiefChoose(){
-    var opts = thiefOptions();
+    var opts = pThiefOptions();
     if(!opts.length) return null;
     if(Math.random() < 0.25) return opts[Math.floor(Math.random() * opts.length)];
-    var dc = pDistance(pCop, pThief);
+    var dc = pDistance(pCop);
     var scored = opts.map(function(x){
       var after = pNeighbors(x).filter(function(y){ return y !== pCop && y !== pThief; }).length;
       return { id: x, esc: after, far: dc[x] === undefined ? 0 : dc[x] };
@@ -861,55 +870,90 @@ h1 .tw{color:var(--purple2);}
     return scored[0].id;
   }
 
-  function pWinHow(){
-    pOver = true;
+  function pWin(text){
+    pOver = true; pBusy = false;
+    pStatusEl.textContent = text;
+    if(pMode === 'ai' && text.indexOf('警察赢') < 0 && (!pBest || pRounds < pBest)){
+      pBest = pRounds; saveGameHigh('bao_high_police_chase', pBest);
+    }
     tkThief.classList.add('gone');
-    if(!pBest || pRounds < pBest){ pBest = pRounds; saveGameHigh('bao_high_police_chase', pBest); }
+    paintPolice();
   }
 
-  function moveCop(id){
-    pCop = id;
-    pRounds += 1;
-    pBusy = true;
-    paintPolice(); placeTokens();
+  function afterCopMove(){
     if(pCop === pThief){
-      pStatusEl.textContent = '🎉 追上去啦！' + pRounds + ' 步抓到小偷';
-      pWinHow(); pBusy = false; paintPolice();
+      pWin(pMode === 'duo' ? '🎉 警察赢啦！' + pRounds + ' 步追上小偷' : '🎉 抓到小偷啦！' + pRounds + ' 步');
       return;
     }
+    if(!pThiefOptions().length){
+      pWin(pMode === 'duo' ? '🎉 警察赢啦！' + pRounds + ' 步把小偷堵住' : '🎉 小偷被堵住啦！' + pRounds + ' 步');
+      return;
+    }
+    if(pMode === 'duo'){
+      pTurn = 'thief';
+      pStatusEl.textContent = '轮到 🦹 小偷走：点闪烁的圆圈快逃！';
+      pBusy = false; paintPolice();
+      return;
+    }
+    pBusy = true;
     pStatusEl.textContent = '小偷要跑了…';
+    paintPolice();
     setTimeout(function(){
       if(pOver) return;
       var next = thiefChoose();
-      if(!next){
-        pStatusEl.textContent = '🎉 小偷走不动了，被堵住！' + pRounds + ' 步';
-        pWinHow(); pBusy = false; paintPolice();
-        return;
-      }
+      if(!next){ pWin('🎉 小偷走不动了，被堵住！' + pRounds + ' 步'); return; }
       pPrev = pThief; pThief = next;
-      placeTokens(); paintPolice();
       pBusy = false;
+      placeTokens();
+      if(!pThiefOptions().length){ pWin('🎉 小偷被堵住啦！' + pRounds + ' 步'); return; }
       pStatusEl.textContent = '轮到你走啦，点闪烁的圆圈';
       paintPolice();
-      checkBlocked();
     }, 420);
   }
 
-  function checkBlocked(){
-    if(pOver) return;
-    var opts = thiefOptions();
-    if(!opts.length){
-      pStatusEl.textContent = '🎉 小偷无路可走，被堵住啦！' + pRounds + ' 步';
-      pWinHow(); paintPolice();
+  function moveCop(id){
+    pCop = id; pRounds += 1;
+    placeTokens();
+    afterCopMove();
+  }
+
+  function moveThiefByHand(id){
+    pPrev = pThief; pThief = id; pRounds += 1;
+    placeTokens();
+    pTurn = 'cop';
+    if(!pThiefOptions().length){
+      pWin('🎉 小偷被堵住啦！' + pRounds + ' 步');
+      return;
     }
+    if(!pNeighbors(pCop).length){
+      pOver = true; pBusy = false;
+      pStatusEl.textContent = '🎉 小偷赢啦！警察被堵住了';
+      paintPolice();
+      return;
+    }
+    pStatusEl.textContent = '轮到 👮 警察走：追上它！';
+    paintPolice();
   }
 
   function resetPolice(){
     pCop = 'A'; pThief = 'C'; pPrev = null; pRounds = 0; pOver = false; pBusy = false;
     tkThief.classList.remove('gone');
-    pStatusEl.textContent = '点闪烁的圆圈，让警察走一步～';
-    paintPolice(); placeTokens();
+    pStatusEl.textContent = pMode === 'duo' ? '小偷先走：点闪烁的圆圈，帮 🦹 逃一步' : '点闪烁的圆圈，让警察走一步～';
+    pTurn = pMode === 'duo' ? 'thief' : 'cop';
+    document.getElementById('policeBestBox').style.display = pMode === 'duo' ? 'none' : '';
+    placeTokens();
+    paintPolice();
   }
+
+  pModeEl.addEventListener('click', function(ev){
+    var b = ev.target.closest ? ev.target.closest('button[data-mode]') : null;
+    if(!b) return;
+    pMode = b.getAttribute('data-mode');
+    Array.prototype.forEach.call(pModeEl.querySelectorAll('button'), function(x){
+      x.classList.toggle('on', x === b);
+    });
+    resetPolice();
+  });
 
   buildPoliceMap();
   document.getElementById('policeReset').addEventListener('click', resetPolice);
