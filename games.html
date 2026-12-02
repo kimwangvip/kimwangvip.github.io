@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.26">
+<link rel="stylesheet" href="assets/css/common.css?v=2.27">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -128,6 +128,15 @@ h1 .tw{color:var(--purple2);}
 .police-mode{display:flex; gap:8px; justify-content:center; margin:0 0 12px;}
 .police-mode button{font-family:inherit; font-size:14px; font-weight:800; border-radius:999px; border:2px solid var(--line); background:#fff; color:var(--ink2); padding:8px 14px; cursor:pointer; transition:all .15s;}
 .police-mode button.on{background:#339af0; border-color:#339af0; color:#fff; box-shadow:0 4px 10px rgba(51,154,240,.28);}
+.police-limit{margin:-4px 0 12px; gap:6px;}
+#panelPolice .score-row{gap:8px; flex-wrap:nowrap;}
+#panelPolice .score-box{min-width:0; flex:1 1 0; padding:8px 8px; text-align:center;}
+#panelPolice .score-box .label{font-size:11px;}
+#panelPolice .score-box .num{font-size:22px;}
+.police-limit button{font-size:13px; padding:6px 12px; border-width:1.5px;}
+.police-limit button.on{background:#845ef7; border-color:#845ef7; box-shadow:0 4px 10px rgba(132,94,247,.26);}
+.police-time-warn .num{color:#e8590c;}
+
 .police-legend{display:flex; justify-content:center; gap:26px; margin:2px 0 10px; font-size:15px; font-weight:800; color:var(--ink2);}
 .guess-input input:disabled{opacity:.55; background:#f6f1ff;}
 .guess-input .btn:disabled{opacity:.55; box-shadow:0 4px 0 #b9a8f0; cursor:default;}
@@ -304,10 +313,16 @@ h1 .tw{color:var(--purple2);}
       <button type="button" data-mode="ai" class="on">🤖 跟电脑玩</button>
       <button type="button" data-mode="duo">👫 两个人玩</button>
     </div>
+    <div class="police-mode police-limit" id="policeLimit">
+      <button type="button" data-limit="30">30 秒</button>
+      <button type="button" data-limit="60" class="on">1 分钟</button>
+      <button type="button" data-limit="120">2 分钟</button>
+    </div>
     <div class="status" id="policeStatus">点闪烁的圆圈，让警察走一步～</div>
     <div class="score-row">
       <div class="score-box"><div class="label">已走步数</div><div class="num" id="policeStep">0</div></div>
       <div class="score-box" id="policeBestBox"><div class="label">最少步数</div><div class="num" id="policeBest">—</div></div>
+      <div class="score-box" id="policeTimeBox"><div class="label">剩余秒数</div><div class="num" id="policeTime">60</div></div>
     </div>
     <div class="police-legend"><span id="lgCop">👮 警察</span><span id="lgThief">🦹 小偷</span></div>
     <div class="police-map" id="policeMap">
@@ -332,10 +347,15 @@ h1 .tw{color:var(--purple2);}
   }
   grid.addEventListener('click', function(e){
     var card = e.target.closest('.game-card');
-    if(card) showPanel(card.dataset.game);
+    if(!card) return;
+    showPanel(card.dataset.game);
+    if(card.dataset.game === 'police' && typeof resetPolice === 'function') resetPolice();
   });
   ['backFrom2048','backFromTic','backFromMemo','backFromMatch','backFromSlide','backFromPattern','backFromGuess','backFromPolice'].forEach(function(id){
-    document.getElementById(id).addEventListener('click', function(){ showPanel(''); });
+    document.getElementById(id).addEventListener('click', function(){
+      if(id === 'backFromPolice') pTimerStop();
+      showPanel('');
+    });
   });
 
   function loadGameHigh(key, fallback){
@@ -771,7 +791,7 @@ h1 .tw{color:var(--purple2);}
   PMAP.edges.forEach(function(e){ pAdj[e[0]].push(e[1]); pAdj[e[1]].push(e[0]); });
 
   var pMode = 'ai', pTurn = 'cop';
-  var pCop = 'A', pThief = 'C', pPrev = null, pRounds = 0, pOver = false, pBusy = false;
+  var pCop = 'B', pThief = 'D', pPrev = null, pRounds = 0, pOver = false, pBusy = false;
   var pBest = loadGameHigh('bao_high_police_chase', 0);
   var pSvg = document.getElementById('policeSvg');
   var pStatusEl = document.getElementById('policeStatus');
@@ -798,6 +818,34 @@ h1 .tw{color:var(--purple2);}
     var e = document.createElementNS(SVGNS, name);
     Object.keys(attrs).forEach(function(k){ e.setAttribute(k, attrs[k]); });
     return e;
+  }
+
+  /* 追捕时限：时间到还没抓到，就算小偷跑掉了 */
+  var pLimit = 60, pLeft = 60, pTick = null, pDeadline = 0;
+  function pTimerStop(){ if(pTick){ clearInterval(pTick); pTick = null; } }
+  function pTimerPaint(){
+    var el = document.getElementById('policeTime');
+    el.textContent = pLeft;
+    document.getElementById('policeTimeBox').classList.toggle('police-time-warn', pLeft <= 10 && !pOver);
+  }
+  function pTimerStart(){
+    pTimerStop();
+    pLeft = pLimit;
+    pDeadline = Date.now() + pLimit * 1000;
+    pTimerPaint();
+    pTick = setInterval(function(){
+      if(pOver){ pTimerStop(); return; }
+      var left = Math.max(0, Math.ceil((pDeadline - Date.now()) / 1000));
+      if(left !== pLeft){ pLeft = left; pTimerPaint(); }
+      if(pDeadline - Date.now() <= 0){
+        pTimerStop();
+        if(!pOver){
+          pOver = true; pBusy = false;
+          pStatusEl.textContent = '⏰ 时间到，没抓到！这局小偷跑掉啦，小偷赢';
+          paintPolice();
+        }
+      }
+    }, 250);
   }
 
   function buildPoliceMap(){
@@ -881,21 +929,57 @@ h1 .tw{color:var(--purple2);}
     return dist;
   }
 
+  // 小偷真正可行的落点：不踩警察、不原路返回、也不把自己走进死路
+  function pThiefSafeFrom(t, c, prev){
+    var opts = pNeighbors(t).filter(function(x){ return x !== c && x !== prev; });
+    return opts.filter(function(x){
+      return pNeighbors(x).filter(function(y){ return y !== c && y !== t; }).length > 0;
+    });
+  }
+
+  // 把整盘棋的最优值算出来（状态很少，几毫秒）：值 = 警察还要走几步才能赢
+  var PVAL = null;
+  function buildPVal(){
+    var INF = 99, K = {}, keys = [], ids = Object.keys(PMAP.nodes);
+    ids.forEach(function(c){ ids.forEach(function(t){ if(c !== t){ ids.concat(['-']).forEach(function(p){ K[c + t + p] = INF; keys.push(c + t + p); }); } }); });
+    for(var it = 0; it < 40; it++){
+      var changed = false;
+      keys.forEach(function(k){
+        var c = k[0], t = k[1], p = k[2] === '-' ? null : k[2], best = INF;
+        pNeighbors(c).forEach(function(n){
+          var v;
+          if(n === t){ v = 1; }
+          else {
+            var o = pThiefSafeFrom(t, n, p);
+            v = o.length ? 1 + Math.max.apply(null, o.map(function(x){ return K[n + x + t]; })) : 1;
+          }
+          if(v < best) best = v;
+        });
+        if(best !== K[k]){ K[k] = best; changed = true; }
+      });
+      if(!changed) break;
+    }
+    PVAL = K;
+  }
+
+  // 小偷按最优走：挑让自己活得最久的那步（同分随机，免得每次都一样）
   function thiefChoose(){
     var opts = pThiefMoves();
     if(!opts.length) return null;
-    if(Math.random() < 0.25) return opts[Math.floor(Math.random() * opts.length)];
-    var dc = pDistance(pCop);
-    var scored = opts.map(function(x){
-      var after = pNeighbors(x).filter(function(y){ return y !== pCop && y !== pThief; }).length;
-      return { id: x, esc: after, far: dc[x] === undefined ? 0 : dc[x] };
+    if(!PVAL) buildPVal();
+    var best = -1, pick = [];
+    opts.forEach(function(x){
+      var v = PVAL[pCop + x + pThief];
+      if(v === undefined) v = 99;
+      if(v > best){ best = v; pick = [x]; }
+      else if(v === best){ pick.push(x); }
     });
-    scored.sort(function(a, b){ return (b.far - a.far) || (b.esc - a.esc); });
-    return scored[0].id;
+    return pick[Math.floor(Math.random() * pick.length)];
   }
 
   function pWin(text){
     pOver = true; pBusy = false;
+    pTimerStop();
     pStatusEl.textContent = text;
     if(pMode === 'ai' && text.indexOf('警察赢') < 0 && (!pBest || pRounds < pBest)){
       pBest = pRounds; saveGameHigh('bao_high_police_chase', pBest);
@@ -960,7 +1044,8 @@ h1 .tw{color:var(--purple2);}
   }
 
   function resetPolice(){
-    pCop = 'A'; pThief = 'C'; pPrev = null; pRounds = 0; pOver = false; pBusy = false;
+    pCop = 'B'; pThief = 'D'; pPrev = null; pRounds = 0; pOver = false; pBusy = false;
+    pTimerStart();
     tkThief.classList.remove('gone');
     pStatusEl.textContent = pMode === 'duo' ? '小偷先走：点闪烁的圆圈，帮 🦹 逃一步' : '点闪烁的圆圈，让警察走一步～';
     pTurn = pMode === 'duo' ? 'thief' : 'cop';
@@ -979,6 +1064,14 @@ h1 .tw{color:var(--purple2);}
     Array.prototype.forEach.call(pModeEl.querySelectorAll('button'), function(x){
       x.classList.toggle('on', x === b);
     });
+    resetPolice();
+  });
+
+  document.getElementById('policeLimit').addEventListener('click', function(ev){
+    var b = ev.target.closest ? ev.target.closest('button[data-limit]') : null;
+    if(!b) return;
+    pLimit = Number(b.getAttribute('data-limit')) || 60;
+    Array.prototype.forEach.call(this.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); });
     resetPolice();
   });
 
