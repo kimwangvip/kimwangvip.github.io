@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.30">
+<link rel="stylesheet" href="assets/css/common.css?v=2.31">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -87,18 +87,6 @@ h1 .tw{color:var(--purple2);}
 .memo-card{aspect-ratio:1; border-radius:18px; border:2px solid var(--line); background:#f3eefc; display:flex; align-items:center; justify-content:center; font-size:30px; cursor:pointer; font-family:inherit; color:transparent; transition:transform .12s;}
 .memo-card.open{background:#fff; color:var(--ink); border-color:var(--purple2);}
 .memo-card.matched{background:#d3f9d8; color:var(--green); border-color:#8ce99a; cursor:default;}
-.match-cols{display:grid; grid-template-columns:1fr 1fr; gap:18px; width:min(100%,420px); margin:0 auto;}
-.match-list{display:flex; flex-direction:column; gap:10px;}
-.match-item{border:2px solid var(--line); background:#fff; border-radius:16px; padding:13px 10px; text-align:center; font-weight:800; font-size:19px; cursor:pointer; font-family:inherit; color:var(--ink);}
-.match-item.selected{background:#e7f5ff; border-color:#3bc9db;}
-.match-item.done{background:#f1f8ec; border-color:#8ce99a; color:#51cf66; cursor:default;}
-.slide-board{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:min(100%,330px); margin:0 auto;}
-.slide-cell{aspect-ratio:1; border-radius:18px; background:#f1e8ff; display:flex; align-items:center; justify-content:center; font-size:30px; font-weight:900; cursor:pointer; border:2px solid transparent;}
-.slide-cell.empty{background:transparent; border-style:dashed; border-color:var(--line);}
-.pattern-row{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin:18px 0;}
-.pattern-tile{width:56px; height:56px; border-radius:18px; background:#fff; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:900;}
-.pattern-options{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:18px;}
-.option-btn{font-family:inherit; min-width:64px; border:2px solid var(--line); background:#fff; border-radius:18px; padding:14px 16px; font-size:24px; font-weight:900; cursor:pointer; color:var(--ink);}
 .guess-hint-bar{display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap; margin-top:4px;}
 .hint-toggle{font-family:inherit; border:2px solid var(--line); background:#fff; color:var(--ink2); border-radius:20px; padding:9px 14px; cursor:pointer; font-weight:700;}
 .hint-toggle.on{background:var(--green); border-color:var(--green); color:#fff;}
@@ -179,24 +167,6 @@ h1 .tw{color:var(--purple2);}
       <p>翻开两张相同的图案消除它们，看看你能用最少的步数全部找出来。</p>
       <div class="tags"><span class="tag">记忆力</span><span class="tag">观察力</span><span class="tag">单人</span></div>
     </button>
-    <button class="game-card match" data-game="match">
-      <div class="icon">🔗</div>
-      <h2>数字连连看</h2>
-      <p>把左边的数字和右边对应的圆点数量连起来，全部配对就获胜。</p>
-      <div class="tags"><span class="tag">数学启蒙</span><span class="tag">配对</span><span class="tag">单人</span></div>
-    </button>
-    <button class="game-card slide" data-game="slide">
-      <div class="icon">🧩</div>
-      <h2>滑块拼图</h2>
-      <p>移动数字滑块，把 1 到 8 按从小到大的顺序排好。</p>
-      <div class="tags"><span class="tag">空间规划</span><span class="tag">顺序感</span><span class="tag">单人</span></div>
-    </button>
-    <button class="game-card pattern" data-game="pattern">
-      <div class="icon">🌈</div>
-      <h2>找规律</h2>
-      <p>观察颜色和图形的排列规律，选出问号后面应该出现的那一个。</p>
-      <div class="tags"><span class="tag">逻辑推理</span><span class="tag">规律观察</span><span class="tag">单人</span></div>
-    </button>
     <button class="game-card police" data-game="police">
       <div class="icon">🚓</div>
       <h2>警察抓小偷</h2>
@@ -252,37 +222,8 @@ h1 .tw{color:var(--purple2);}
     <div class="mini-grid memo-grid" id="memoBoard"></div>
   </section>
 
-  <section class="panel" id="panelMatch">
-    <div class="panel-head">
-      <h2>🔗 数字连连看</h2>
-      <button class="btn secondary" id="backFromMatch">返回游戏</button>
-    </div>
-    <div class="status" id="matchStatus">先点左边数字，再点右边对应的圆点</div>
-    <div class="match-cols">
-      <div class="match-list" id="matchLeft"></div>
-      <div class="match-list" id="matchRight"></div>
-    </div>
-  </section>
 
-  <section class="panel" id="panelSlide">
-    <div class="panel-head">
-      <h2>🧩 滑块拼图</h2>
-      <button class="btn secondary" id="backFromSlide">返回游戏</button>
-    </div>
-    <div class="status" id="slideStatus">把数字按 1～8 排好，空格在右下角</div>
-    <div class="slide-board" id="slideBoard"></div>
-    <div style="text-align:center; margin-top:18px;"><button class="btn" id="restartSlide">重新打乱</button></div>
-  </section>
 
-  <section class="panel" id="panelPattern">
-    <div class="panel-head">
-      <h2>🌈 找规律</h2>
-      <button class="btn secondary" id="backFromPattern">返回游戏</button>
-    </div>
-    <div class="status" id="patternStatus">问号后面应该是哪一个？</div>
-    <div class="pattern-row" id="patternRow"></div>
-    <div class="pattern-options" id="patternOptions"></div>
-  </section>
 
   <section class="panel" id="panelGuess">
     <div class="panel-head">
@@ -340,7 +281,7 @@ h1 .tw{color:var(--purple2);}
 <script>
 (function(){
   var grid = document.getElementById('gameGrid');
-  var panels = { g2048: document.getElementById('panel2048'), tic: document.getElementById('panelTic'), memo: document.getElementById('panelMemo'), match: document.getElementById('panelMatch'), slide: document.getElementById('panelSlide'), pattern: document.getElementById('panelPattern'), guess: document.getElementById('panelGuess'), police: document.getElementById('panelPolice') };
+  var panels = { g2048: document.getElementById('panel2048'), tic: document.getElementById('panelTic'), memo: document.getElementById('panelMemo'), guess: document.getElementById('panelGuess'), police: document.getElementById('panelPolice') };
   function showPanel(name){
     grid.style.display = name ? 'none' : 'grid';
     Object.keys(panels).forEach(function(k){ panels[k].classList.toggle('show', k === name); });
@@ -351,7 +292,7 @@ h1 .tw{color:var(--purple2);}
     showPanel(card.dataset.game);
     if(card.dataset.game === 'police' && typeof resetPolice === 'function') resetPolice();
   });
-  ['backFrom2048','backFromTic','backFromMemo','backFromMatch','backFromSlide','backFromPattern','backFromGuess','backFromPolice'].forEach(function(id){
+  ['backFrom2048','backFromTic','backFromMemo','backFromGuess','backFromPolice'].forEach(function(id){
     document.getElementById(id).addEventListener('click', function(){
       if(id === 'backFromPolice'){ pGen += 1; pTimerStop(); }
       showPanel('');
@@ -607,117 +548,6 @@ h1 .tw{color:var(--purple2);}
     }
   }
   resetMemo();
-
-  /* ---------- 数字连连看 ---------- */
-  var matchPairs = [1,2,3,4,5,6];
-  var matchLeftSel = null, matchDone = [];
-  var matchLeftEl = document.getElementById('matchLeft');
-  var matchRightEl = document.getElementById('matchRight');
-  var matchStatus = document.getElementById('matchStatus');
-  function renderMatch(){
-    matchLeftEl.innerHTML = ''; matchRightEl.innerHTML = ''; matchDone = []; matchLeftSel = null;
-    shuffle(matchPairs).forEach(function(n){
-      var btn = document.createElement('button');
-      btn.className = 'match-item'; btn.textContent = n; btn.dataset.value = n;
-      btn.addEventListener('click', function(){ matchLeftSel = btn; highlightMatch(btn, matchLeftEl); });
-      matchLeftEl.appendChild(btn);
-    });
-    shuffle(matchPairs).forEach(function(n){
-      var btn = document.createElement('button');
-      btn.className = 'match-item'; btn.textContent = '●'.repeat(n); btn.dataset.value = n;
-      btn.addEventListener('click', function(){ matchRightClick(btn); });
-      matchRightEl.appendChild(btn);
-    });
-    matchStatus.textContent = '先点左边数字，再点右边对应的圆点';
-  }
-  function highlightMatch(btn, list){
-    list.querySelectorAll('.match-item').forEach(function(b){ b.classList.remove('selected'); });
-    btn.classList.add('selected');
-  }
-  function matchRightClick(btn){
-    if(!matchLeftSel || btn.classList.contains('done')) return;
-    if(matchLeftSel.dataset.value === btn.dataset.value){
-      matchLeftSel.classList.remove('selected'); matchLeftSel.classList.add('done'); btn.classList.add('done');
-      matchDone.push(Number(btn.dataset.value)); matchLeftSel = null;
-      matchStatus.textContent = matchDone.length === matchPairs.length ? '🎉 全部配对成功！' : '配对正确，继续下一组';
-    } else {
-      matchStatus.textContent = '再想一想，圆点数量要和数字一样哦';
-    }
-  }
-  renderMatch();
-
-  /* ---------- 滑块拼图 ---------- */
-  var slideOrder = [], slideEmpty = 8, slideWon = false;
-  var slideBoard = document.getElementById('slideBoard');
-  var slideStatus = document.getElementById('slideStatus');
-  function resetSlide(){
-    do { slideOrder = shuffle([1,2,3,4,5,6,7,8,0]); } while(isSlideSolved());
-    slideEmpty = slideOrder.indexOf(0); slideWon = false; renderSlide();
-  }
-  function isSlideSolved(){
-    for(var i=0;i<8;i++) if(slideOrder[i] !== i+1) return false;
-    return slideOrder[8] === 0;
-  }
-  function renderSlide(){
-    slideBoard.innerHTML = '';
-    slideOrder.forEach(function(v, i){
-      var btn = document.createElement('button');
-      btn.className = 'slide-cell' + (v ? '' : ' empty');
-      btn.textContent = v || '';
-      btn.addEventListener('click', function(){ moveSlide(i); });
-      slideBoard.appendChild(btn);
-    });
-    slideStatus.textContent = slideWon ? '🎉 排好啦，真聪明！' : '把数字按 1～8 排好，空格在右下角';
-  }
-  function moveSlide(i){
-    if(slideWon) return;
-    var row = Math.floor(i/3), col = i%3, er = Math.floor(slideEmpty/3), ec = slideEmpty%3;
-    if(Math.abs(row-er) + Math.abs(col-ec) !== 1) return;
-    slideOrder[slideEmpty] = slideOrder[i]; slideOrder[i] = 0; slideEmpty = i;
-    if(isSlideSolved()) slideWon = true;
-    renderSlide();
-  }
-  document.getElementById('restartSlide').addEventListener('click', resetSlide);
-  resetSlide();
-
-  /* ---------- 找规律 ---------- */
-  var patternSets = [
-    {seq:['🔴','🟡','🔴','🟡'], options:['🔴','🟡','🟢'], answer:0},
-    {seq:['⭐','⭐','🌙','⭐','⭐'], options:['🌙','⭐','☀️'], answer:0},
-    {seq:['🚗','🚕','🚗','🚕'], options:['🚕','🚗','🚙'], answer:0},
-    {seq:['1','2','3','4'], options:['5','3','6'], answer:0},
-    {seq:['🔵','🔵','🔴','🔵','🔵'], options:['🔴','🔵','🟢'], answer:0}
-  ];
-  var patternIndex = 0;
-  var patternRow = document.getElementById('patternRow');
-  var patternOptions = document.getElementById('patternOptions');
-  var patternStatus = document.getElementById('patternStatus');
-  function renderPattern(){
-    var set = patternSets[patternIndex];
-    patternRow.innerHTML = '';
-    set.seq.forEach(function(v){
-      var tile = document.createElement('div'); tile.className = 'pattern-tile'; tile.textContent = v; patternRow.appendChild(tile);
-    });
-    var q = document.createElement('div'); q.className = 'pattern-tile'; q.textContent = '?'; patternRow.appendChild(q);
-    patternOptions.innerHTML = '';
-    set.options.forEach(function(v, i){
-      var btn = document.createElement('button'); btn.className = 'option-btn'; btn.textContent = v;
-      btn.addEventListener('click', function(){ checkPattern(i); });
-      patternOptions.appendChild(btn);
-    });
-    patternStatus.textContent = '问号后面应该是哪一个？';
-  }
-  function checkPattern(i){
-    var set = patternSets[patternIndex];
-    if(i === set.answer){
-      patternStatus.textContent = '✅ 答对了！';
-      patternIndex = (patternIndex + 1) % patternSets.length;
-      setTimeout(renderPattern, 700);
-    } else {
-      patternStatus.textContent = '再观察一下前面的排列规律哦';
-    }
-  }
-  renderPattern();
 
   /* ---------- 猜数字 ---------- */
   var guessAnswer = Math.floor(Math.random()*100)+1, guessTries = 0;
