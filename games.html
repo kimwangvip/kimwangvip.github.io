@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>小游戏乐园 · 宝贝攒分啦</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237c5cff'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle fill='%23fff' font-family='sans-serif' font-weight='bold'%3E玩%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/common.css?v=2.31">
+<link rel="stylesheet" href="assets/css/common.css?v=2.32">
 <style>
 :root{
   --bg1:#eee7ff; --bg2:#fff8ee; --ink:#3d2d58; --ink2:#75678f;
@@ -84,9 +84,12 @@ h1 .tw{color:var(--purple2);}
 /* 通用益智游戏 */
 .mini-grid{display:grid; gap:12px; width:min(100%,360px); margin:0 auto;}
 .memo-grid{grid-template-columns:repeat(4,1fr);}
-.memo-card{aspect-ratio:1; border-radius:18px; border:2px solid var(--line); background:#f3eefc; display:flex; align-items:center; justify-content:center; font-size:30px; cursor:pointer; font-family:inherit; color:transparent; transition:transform .12s;}
-.memo-card.open{background:#fff; color:var(--ink); border-color:var(--purple2);}
-.memo-card.matched{background:#d3f9d8; color:var(--green); border-color:#8ce99a; cursor:default;}
+.memo-card{aspect-ratio:1; border-radius:18px; border:2px solid var(--line); background:#f3eefc; display:flex; align-items:center; justify-content:center; font-size:30px; cursor:pointer; font-family:inherit; color:var(--ink); padding:0; transition:transform .12s;}
+.memo-card .face{display:block; visibility:hidden; transform:scale(.2); transition:transform .16s ease-out; line-height:1;}
+.memo-card.open{background:#fff; border-color:var(--purple2);}
+.memo-card.open .face{visibility:visible; transform:scale(1);}
+.memo-card.matched{background:#d3f9d8; border-color:#8ce99a; cursor:default;}
+.memo-card.matched .face{visibility:visible; transform:scale(1);}
 .guess-hint-bar{display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap; margin-top:4px;}
 .hint-toggle{font-family:inherit; border:2px solid var(--line); background:#fff; color:var(--ink2); border-radius:20px; padding:9px 14px; cursor:pointer; font-weight:700;}
 .hint-toggle.on{background:var(--green); border-color:var(--green); color:#fff;}
@@ -192,6 +195,7 @@ h1 .tw{color:var(--purple2);}
     </div>
     <div class="status" id="status2048">滑动或按方向键移动方块</div>
     <div class="board-2048" id="board2048"></div>
+    <div style="text-align:center; margin-top:18px;"><button class="btn" id="restart2048">🔄 重新开始</button></div>
     <div class="tip">手机上直接在棋盘上上下左右滑动；电脑上使用方向键。</div>
   </section>
 
@@ -220,6 +224,7 @@ h1 .tw{color:var(--purple2);}
     </div>
     <div class="status" id="memoStatus">翻两张相同的图案</div>
     <div class="mini-grid memo-grid" id="memoBoard"></div>
+    <div style="text-align:center; margin-top:18px;"><button class="btn" id="restartMemo">🔄 重新开始</button></div>
   </section>
 
 
@@ -291,6 +296,7 @@ h1 .tw{color:var(--purple2);}
     if(!card) return;
     showPanel(card.dataset.game);
     if(card.dataset.game === 'police' && typeof resetPolice === 'function') resetPolice();
+    if(card.dataset.game === 'memo' && typeof resetMemo === 'function') resetMemo();
   });
   ['backFrom2048','backFromTic','backFromMemo','backFromGuess','backFromPolice'].forEach(function(id){
     document.getElementById(id).addEventListener('click', function(){
@@ -514,7 +520,8 @@ h1 .tw{color:var(--purple2);}
     memoDeck.forEach(function(icon, i){
       var btn = document.createElement('button');
       btn.className = 'memo-card';
-      btn.textContent = icon;
+      var face = document.createElement('span'); face.className = 'face'; face.textContent = icon;
+      btn.appendChild(face);
       btn.addEventListener('click', function(){ flipMemo(i, btn); });
       memoBoard.appendChild(btn);
     });
@@ -548,6 +555,8 @@ h1 .tw{color:var(--purple2);}
     }
   }
   resetMemo();
+  document.getElementById('restartMemo').addEventListener('click', resetMemo);
+  document.getElementById('restart2048').addEventListener('click', reset2048);
 
   /* ---------- 猜数字 ---------- */
   var guessAnswer = Math.floor(Math.random()*100)+1, guessTries = 0;
