@@ -1,7 +1,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION = 'v2.34';
+  var APP_VERSION = 'v2.35';
   var APP_DATE = '2026-12-13';
 
   var SUPABASE_URL = 'https://oykyjwiwukidpchbbnnf.supabase.co';
@@ -836,16 +836,23 @@
   function speedText(s){
     return s === 'fastest' ? '极速' : s === 'fast' ? '快速' : s === 'slow' ? '慢速' : s === 'slowest' ? '超慢' : '标准';
   }
-  function pendingRequest(){
-    for(var i=0;i<hist.length;i++){ if(hist[i] && hist[i].__req) return hist[i]; }
-    return null;
+  function pendingRequests(){
+    var out = [];
+    for(var i=0;i<hist.length;i++){ if(hist[i] && hist[i].__req) out.push(hist[i]); }
+    return out;
   }
+  function pendingRequest(){ return pendingRequests()[0] || null; }
   function dropPending(list){ return (list||[]).filter(function(h){ return !(h && h.__req); }); }
   function submitSettingsRequest(items, labels){
     if(!user){ showNetworkMsg('请先登录，再改设置', 'warn'); return Promise.resolve({ error: 'no-user' }); }
-    var req = { __req: 1, at: Date.now(), by: babyName || loginId || '宝贝', items: items, labels: labels || [] };
-    hist = dropPending(hist);
+    var req = { __req: 1, id: 'r' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      at: Date.now(), by: babyName || loginId || '宝贝', items: items, labels: labels || [] };
     hist.unshift(req);
+    var pend = pendingRequests();
+    if(pend.length > 10){           /* 最多留 10 条待审核，更早的丢掉 */
+      var oldOnes = pend.slice(10);
+      hist = hist.filter(function(h){ return oldOnes.indexOf(h) === -1; });
+    }
     if(hist.length > 100) hist = hist.slice(0, 100);
     saveLocalCache();
     renderHist();
@@ -864,6 +871,7 @@
         return res;
       }
       showNetworkMsg('已提交给管理员，管理员同意后才会生效', 'info');
+      showSentPopup(labels || []);
       return res;
     }, function(){
       showNetworkMsg('提交失败，请检查网络后再试', 'warn');
@@ -880,7 +888,7 @@
   function doResetPoints(){
     deleteAllPhotos().then(function(){
       totalPoints = 0;
-      hist = [];
+      hist = hist.filter(function(h){ return h && h.__req; });  /* 清零不清掉等审核的请求 */
       today = {date:todayStr(), allowed:false, drawn:false, got:0, photos:[], drawCount:0};
       todayNote = '';
 
@@ -889,7 +897,7 @@
         sb.from('scores').upsert({
           user_id: user.id,
           total_points: 0,
-          history: [],
+          history: hist.slice(),
           today: today,
           today_note: '',
           updated_at: new Date().toISOString()
@@ -1017,15 +1025,35 @@
   function renderSetPending(){
     var box = document.getElementById('setPending');
     if(!box) return;
-    var req = pendingRequest();
-    if(!req){ box.style.display = 'none'; box.innerHTML = ''; return; }
-    var labels = req.labels || [];
+    var reqs = pendingRequests();
+    if(!reqs.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
     box.style.display = 'block';
-    box.innerHTML = '<b>⏳ 已提交，等管理员同意</b><br>' +
-      (labels.length ? labels.map(function(l){ return '· ' + escapeHtml(l); }).join('<br>') : '修改内容已提交') +
-      '<br>同意之后才会按新的设置来。';
+    box.innerHTML = '<b>⏳ 有 ' + reqs.length + ' 条修改在等管理员同意</b>' +
+      reqs.map(function(r, i){
+        var labels = r.labels || [];
+        return '<div class="sp-item"><span class="sp-no">' + (i + 1) + '</span>' +
+          (labels.length ? labels.map(function(l){ return escapeHtml(l); }).join('；') : '修改内容已提交') + '</div>';
+      }).join('') +
+      '<div class="sp-tip">同意之后才会按新的设置来。</div>';
   }
   function closeSet(){ document.getElementById('setOv').classList.remove('show'); }
+
+  /* 提交后弹窗告知：已提交，等管理员同意 */
+  function showSentPopup(labels){
+    var ov = document.getElementById('setSentOv');
+    if(!ov) return;
+    var box = document.getElementById('setSentList');
+    box.innerHTML = (labels && labels.length)
+      ? labels.map(function(l){ return '<div class="ss-item">' + escapeHtml(l) + '</div>'; }).join('')
+      : '<div class="ss-item">修改内容已提交</div>';
+    ov.classList.add('show');
+  }
+  document.getElementById('setSentOk').addEventListener('click', function(){
+    document.getElementById('setSentOv').classList.remove('show');
+  });
+  document.getElementById('setSentOv').addEventListener('click', function(e){
+    if(e.target === this) this.classList.remove('show');
+  });
   document.getElementById('setBtn').addEventListener('click', openSet);
   document.getElementById('cancelBtn').addEventListener('click', closeSet);
   document.getElementById('setOv').addEventListener('click', function(e){ if(e.target === this) closeSet(); });
@@ -1671,7 +1699,7 @@
               opts: s.opts || DEFAULT_OPTS,
               max_draws: typeof s.max_draws === 'number' ? s.max_draws : DEFAULT_MAX_DRAWS,
               spin_speed: s.spin_speed || 'normal',
-              pending: (s.history || []).filter(function(h){ return h && h.__req; })[0] || null,
+              pendings: (s.history || []).filter(function(h){ return h && h.__req; }),
               updated_at: p.updated_at || s.updated_at || ''
             };
           });
@@ -1707,7 +1735,7 @@
           '<div class="nm">'+escapeHtml(u.baby_name || '（未设置名字）')+'</div>'+
           '<div class="sub">'+sub.join(' · ')+'</div>'+
         '</div>'+
-        (u.pending ? '<div class="vp-pend-badge">待审核</div>' : '')+
+        ((u.pendings && u.pendings.length) ? '<div class="vp-pend-badge">待审核' + (u.pendings.length > 1 ? ' ' + u.pendings.length : '') + '</div>' : '')+
         '<div class="pts">'+u.total_points+'<small> 分</small></div>'+
       '</div>';
     }).join('');
@@ -1722,27 +1750,53 @@
   var vipCurrentUser = null;
   var vipOptsDraft = [];
 
-  /* ---- 待审核的设置修改 ---- */
+  /* ---- 待审核的设置修改（可能有多条） ---- */
   function renderVipPending(u){
     var box = document.getElementById('vipDPending');
     if(!box) return;
-    var req = u.pending;
-    if(!req){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    var reqs = u.pendings || [];
+    if(!reqs.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
     box.style.display = 'block';
-    var labels = (req.labels && req.labels.length) ? req.labels : ['（没有具体内容）'];
-    box.innerHTML = '<div class="vpp-head">🔔 待审核的设置修改<span class="vpp-by">' + escapeHtml(req.by || '') + ' 提交</span></div>' +
-      '<div class="vpp-list">' + labels.map(function(l){ return '<div class="vpp-item">' + escapeHtml(l) + '</div>'; }).join('') + '</div>' +
-      '<div class="vpp-btns"><button class="vpp-ok" id="vipDApprove">✅ 同意，立即生效</button>' +
-      '<button class="vpp-no" id="vipDReject">不同意</button></div>' +
-      '<div class="vpp-err" id="vipDPendingErr"></div>';
-    document.getElementById('vipDApprove').addEventListener('click', function(){ approveVipPending(u, this); });
-    document.getElementById('vipDReject').addEventListener('click', function(){ rejectVipPending(u, this); });
+    box.innerHTML = '<div class="vpp-head">🔔 待审核的设置修改（' + reqs.length + ' 条）</div>' +
+      reqs.map(function(req, i){
+        var labels = (req.labels && req.labels.length) ? req.labels : ['（没有具体内容）'];
+        return '<div class="vpp-card" data-idx="' + i + '">' +
+            '<div class="vpp-card-head">第 ' + (i + 1) + ' 条<span class="vpp-by">' + escapeHtml(req.by || '') + ' 提交</span></div>' +
+            '<div class="vpp-list">' + labels.map(function(l){ return '<div class="vpp-item">' + escapeHtml(l) + '</div>'; }).join('') + '</div>' +
+            '<div class="vpp-btns"><button class="vpp-ok" data-act="ok" data-idx="' + i + '">✅ 同意这条</button>' +
+            '<button class="vpp-no" data-act="no" data-idx="' + i + '">不同意</button></div>' +
+            '<div class="vpp-err" data-err="' + i + '"></div>' +
+          '</div>';
+      }).join('');
+    box.querySelectorAll('.vpp-ok').forEach(function(b){
+      b.addEventListener('click', function(){ approveVipPending(u, reqs[parseInt(b.dataset.idx)], b); });
+    });
+    box.querySelectorAll('.vpp-no').forEach(function(b){
+      b.addEventListener('click', function(){ rejectVipPending(u, reqs[parseInt(b.dataset.idx)], b); });
+    });
   }
-  function approveVipPending(u, btn){
-    var req = u.pending; if(!req) return;
+  function removePending(req, history){
+    return (history || []).filter(function(h){
+      if(!h || !h.__req) return true;
+      if(req.id) return h.id !== req.id;
+      return h !== req;   /* 旧版本没有 id 的标记，按对象本身剔除 */
+    });
+  }
+  function vipPendingReload(uid){
+    if(typeof vipLoadUsers !== 'function') return;
+    vipLoadUsers().then(function(){
+      var again = vipAllUsers.filter(function(x){ return x.user_id === uid; })[0];
+      if(again){ openVipDetail(again); }
+      else { document.getElementById('vipDetailOv').classList.remove('show'); }
+    }, function(){
+      document.getElementById('vipDetailOv').classList.remove('show');
+    });
+  }
+  function approveVipPending(u, req, btn){
+    if(!req) return Promise.resolve();
     var items = req.items || {};
-    var errEl = document.getElementById('vipDPendingErr');
-    if(errEl) errEl.textContent = '';
+    var card = btn && btn.closest ? btn.closest('.vpp-card') : null;
+    var errEl = card ? card.querySelector('.vpp-err') : null;
     var pPatch = {}, sPatch = {};
     if(items.baby_name !== undefined) pPatch.baby_name = items.baby_name;
     if(items.login_id !== undefined) pPatch.login_id = items.login_id || null;
@@ -1750,7 +1804,7 @@
     if(items.spin_speed !== undefined) sPatch.spin_speed = items.spin_speed;
     if(items.opts !== undefined) sPatch.opts = items.opts;
     if(items.rewards !== undefined) sPatch.rewards = items.rewards;
-    var newHist = dropPending(u.history);
+    var newHist = removePending(req, u.history);
     var old = btn.textContent; btn.disabled = true; btn.textContent = '处理中…';
     var fail = function(msg){ btn.disabled = false; btn.textContent = old; if(errEl) errEl.textContent = msg; };
     var checkId = Promise.resolve();
@@ -1769,25 +1823,21 @@
       return sb.from('scores').upsert(patch).then(function(r){ if(r.error) throw r.error; });
     }).then(function(){
       btn.disabled = false; btn.textContent = old;
-      document.getElementById('vipDetailOv').classList.remove('show');
-      vipCurrentUser = null;
-      vipLoadUsers();
-      showNetworkMsg('已同意，设置改动已生效', 'info');
+      showNetworkMsg('已同意这条，设置改动已生效', 'info');
+      vipPendingReload(u.user_id);
     }).catch(function(e){ fail('同意失败：' + ((e && e.message) || '网络错误')); });
   }
-  function rejectVipPending(u, btn){
-    var req = u.pending; if(!req) return;
-    var errEl = document.getElementById('vipDPendingErr');
-    if(errEl) errEl.textContent = '';
-    var newHist = dropPending(u.history);
+  function rejectVipPending(u, req, btn){
+    if(!req) return Promise.resolve();
+    var newHist = removePending(req, u.history);
     var old = btn.textContent; btn.disabled = true; btn.textContent = '处理中…';
+    var card = btn && btn.closest ? btn.closest('.vpp-card') : null;
+    var errEl = card ? card.querySelector('.vpp-err') : null;
     return sb.from('scores').upsert({ user_id: u.user_id, history: newHist, updated_at: new Date().toISOString() }).then(function(r){
       btn.disabled = false; btn.textContent = old;
       if(r.error){ if(errEl) errEl.textContent = '操作失败：' + r.error.message; return; }
-      document.getElementById('vipDetailOv').classList.remove('show');
-      vipCurrentUser = null;
-      vipLoadUsers();
-      showNetworkMsg('已驳回这次修改', 'info');
+      showNetworkMsg('已驳回这条修改', 'info');
+      vipPendingReload(u.user_id);
     }, function(){
       btn.disabled = false; btn.textContent = old;
       if(errEl) errEl.textContent = '网络错误，请重试';
