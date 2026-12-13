@@ -1,7 +1,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION = 'v2.35';
+  var APP_VERSION = 'v2.36';
   var APP_DATE = '2026-12-13';
 
   var SUPABASE_URL = 'https://oykyjwiwukidpchbbnnf.supabase.co';
@@ -1019,23 +1019,29 @@
 
   function openSet(){
     refreshMenuValues();
-    renderSetPending();
     document.getElementById('setOv').classList.add('show');
   }
-  function renderSetPending(){
-    var box = document.getElementById('setPending');
-    if(!box) return;
+  /* 打开设置时，如果有等审核的修改就用弹窗列出来 */
+  function showPendingPopup(){
     var reqs = pendingRequests();
-    if(!reqs.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
-    box.style.display = 'block';
-    box.innerHTML = '<b>⏳ 有 ' + reqs.length + ' 条修改在等管理员同意</b>' +
-      reqs.map(function(r, i){
-        var labels = r.labels || [];
-        return '<div class="sp-item"><span class="sp-no">' + (i + 1) + '</span>' +
-          (labels.length ? labels.map(function(l){ return escapeHtml(l); }).join('；') : '修改内容已提交') + '</div>';
-      }).join('') +
-      '<div class="sp-tip">同意之后才会按新的设置来。</div>';
+    var ov = document.getElementById('setPendingOv');
+    if(!ov || !reqs.length) return;
+    document.getElementById('setPendingTitle').textContent = '有 ' + reqs.length + ' 条修改在等管理员同意';
+    document.getElementById('setPendingList').innerHTML = reqs.map(function(r, i){
+      var labels = r.labels || [];
+      return '<div class="pend-item"><span class="pend-no">' + (i + 1) + '</span>' +
+        '<span class="pend-txt">' +
+        (labels.length ? labels.map(function(l){ return escapeHtml(l); }).join('；') : '修改内容已提交') +
+        '</span></div>';
+    }).join('');
+    ov.classList.add('show');
   }
+  document.getElementById('setPendingOk').addEventListener('click', function(){
+    document.getElementById('setPendingOv').classList.remove('show');
+  });
+  document.getElementById('setPendingOv').addEventListener('click', function(e){
+    if(e.target === this) this.classList.remove('show');
+  });
   function closeSet(){ document.getElementById('setOv').classList.remove('show'); }
 
   /* 提交后弹窗告知：已提交，等管理员同意 */
@@ -1054,7 +1060,10 @@
   document.getElementById('setSentOv').addEventListener('click', function(e){
     if(e.target === this) this.classList.remove('show');
   });
-  document.getElementById('setBtn').addEventListener('click', openSet);
+  document.getElementById('setBtn').addEventListener('click', function(){
+    openSet();
+    showPendingPopup();
+  });
   document.getElementById('cancelBtn').addEventListener('click', closeSet);
   document.getElementById('setOv').addEventListener('click', function(e){ if(e.target === this) closeSet(); });
 
