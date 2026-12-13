@@ -1,8 +1,8 @@
 (function(){
   'use strict';
 
-  var APP_VERSION = 'v2.33';
-  var APP_DATE = '2026-11-25';
+  var APP_VERSION = 'v2.34';
+  var APP_DATE = '2026-12-13';
 
   var SUPABASE_URL = 'https://oykyjwiwukidpchbbnnf.supabase.co';
   var SUPABASE_KEY = 'sb_publishable_bwUO6RQBa1qiurFdMbNX3A_nTtHTMEt';
@@ -274,11 +274,8 @@
       history: hist.slice(),
       today: today,
       today_note: todayNote,
-      rewards: rewards.map(function(r){ return {name:r.name, cost:r.cost}; }),
-      opts: opts.map(function(o){ return {v:o.v, w:o.w}; }),
-      max_draws: maxDraws,
-      spin_speed: spinSpeed,
       updated_at: new Date().toISOString()
+      /* 抽奖次数 / 转盘速度 / 积分档位 / 奖励选项由管理员审核写入，日常保存不再覆盖 */
     };
     saveLocalCache();
     baoLog('save', '准备保存云端', { pts: snapshot.total_points, draw: snapshot.today && snapshot.today.drawCount, got: snapshot.today && snapshot.today.got });
@@ -835,14 +832,42 @@
     }
   });
 
-  /* 设置类操作只允许管理员（VIP）账号或测试账号 Test 修改，不再用算术题验证 */
-  function canManageSettings(){
-    return isVip || String(loginId || '').toLowerCase() === 'test';
+  /* ---------- 设置修改：提交后要管理员（VIP）同意才生效 ---------- */
+  function speedText(s){
+    return s === 'fastest' ? '极速' : s === 'fast' ? '快速' : s === 'slow' ? '慢速' : s === 'slowest' ? '超慢' : '标准';
   }
-  var SETTING_DENY_TIP = '这项设置需要管理员（VIP）账号才能修改。\n可以让管理员登录后帮你改，或者用测试账号 Test。';
-  function askSaveConfirm(cb){
-    if(!canManageSettings()){ alert(SETTING_DENY_TIP); return; }
-    if(typeof cb === 'function') cb();
+  function pendingRequest(){
+    for(var i=0;i<hist.length;i++){ if(hist[i] && hist[i].__req) return hist[i]; }
+    return null;
+  }
+  function dropPending(list){ return (list||[]).filter(function(h){ return !(h && h.__req); }); }
+  function submitSettingsRequest(items, labels){
+    if(!user){ showNetworkMsg('请先登录，再改设置', 'warn'); return Promise.resolve({ error: 'no-user' }); }
+    var req = { __req: 1, at: Date.now(), by: babyName || loginId || '宝贝', items: items, labels: labels || [] };
+    hist = dropPending(hist);
+    hist.unshift(req);
+    if(hist.length > 100) hist = hist.slice(0, 100);
+    saveLocalCache();
+    renderHist();
+    var snap = {
+      user_id: user.id,
+      total_points: totalPoints,
+      history: hist.slice(),
+      today: today,
+      today_note: todayNote,
+      updated_at: new Date().toISOString()
+      /* 抽奖次数 / 转盘速度 / 积分档位 / 奖励选项由管理员审核写入，日常保存不再覆盖 */
+    };
+    return sb.from('scores').upsert(snap, { onConflict: 'user_id' }).then(function(res){
+      if(res && res.error){
+        showNetworkMsg('提交失败：' + (res.error.message || '网络错误'), 'warn');
+        return res;
+      }
+      showNetworkMsg('已提交给管理员，管理员同意后才会生效', 'info');
+      return res;
+    }, function(){
+      showNetworkMsg('提交失败，请检查网络后再试', 'warn');
+    });
   }
 
   function resetPoints(){
@@ -867,9 +892,6 @@
           history: [],
           today: today,
           today_note: '',
-          rewards: rewards,
-          opts: opts,
-          max_draws: maxDraws,
           updated_at: new Date().toISOString()
         }).then(function(res){
           if(res.error) console.warn('清零保存失败', res.error);
@@ -988,9 +1010,20 @@
   });
 
   function openSet(){
-    if(!canManageSettings()){ alert(SETTING_DENY_TIP); return; }
     refreshMenuValues();
+    renderSetPending();
     document.getElementById('setOv').classList.add('show');
+  }
+  function renderSetPending(){
+    var box = document.getElementById('setPending');
+    if(!box) return;
+    var req = pendingRequest();
+    if(!req){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    var labels = req.labels || [];
+    box.style.display = 'block';
+    box.innerHTML = '<b>⏳ 已提交，等管理员同意</b><br>' +
+      (labels.length ? labels.map(function(l){ return '· ' + escapeHtml(l); }).join('<br>') : '修改内容已提交') +
+      '<br>同意之后才会按新的设置来。';
   }
   function closeSet(){ document.getElementById('setOv').classList.remove('show'); }
   document.getElementById('setBtn').addEventListener('click', openSet);
@@ -1033,10 +1066,12 @@
   document.querySelectorAll('#spinSpeedOv .mitem').forEach(function(btn){
     btn.addEventListener('click', function(){
       var speed = btn.dataset.speed;
-      askSaveConfirm(function(){
-        spinSpeed = speed;
-        saveCloud();
-        refreshMenuValues();
+      if(speed === spinSpeed){
+        document.getElementById('spinSpeedOv').classList.remove('show');
+        openSet();
+        return;
+      }
+      submitSettingsRequest({ spin_speed: speed }, ['转盘速度：' + speedText(spinSpeed) + ' → ' + speedText(speed)]).then(function(){
         document.getElementById('spinSpeedOv').classList.remove('show');
         openSet();
       });
@@ -1189,16 +1224,9 @@
     if(n.length > 12) n = n.slice(0, 12);
     var errEl = document.getElementById('babyNameSetErr');
     errEl.textContent = '';
-    askSaveConfirm(function(){
-      babyName = n;
-      refreshNameDisplay();
-      saveProfile().then(function(res){
-        if(res && res.error){ errEl.textContent = '保存失败，请重试'; return; }
-        document.getElementById('babyNameSetOv').classList.remove('show');
-        openSet();
-      }).catch(function(){
-        errEl.textContent = '网络错误，请重试';
-      });
+    submitSettingsRequest({ baby_name: n }, ['宝贝名字：' + (babyName || '未设置') + ' → ' + n]).then(function(){
+      document.getElementById('babyNameSetOv').classList.remove('show');
+      openSet();
     });
   });
   document.getElementById('babyNameSetInput').addEventListener('keydown', function(e){
@@ -1225,31 +1253,26 @@
       return;
     }
     errEl.textContent = '';
-    askSaveConfirm(function(){
-      var doSave = function(){
-        loginId = newId;
-        saveProfile().then(function(res){
-          if(res && res.error){ errEl.textContent = '保存失败，请重试'; return; }
-          document.getElementById('accountOv').classList.remove('show');
-          openSet();
-        }).catch(function(){
-          errEl.textContent = '网络错误，请重试';
-        });
-      };
-      if(newId){
-        sb.from('profiles').select('user_id').eq('login_id', newId).maybeSingle()
-          .then(function(res){
-            if(res.data && res.data.user_id !== user.id){
-              errEl.textContent = '这个唯一号已经被用了，换一个吧';
-              return;
-            }
-            doSave();
-          })
-          .catch(function(){ errEl.textContent = '网络错误，请重试'; });
-      } else {
-        doSave();
-      }
-    });
+    var ask = function(){
+      submitSettingsRequest({ login_id: newId || null },
+        ['唯一号：' + (loginId ? '@' + loginId : '未设置') + ' → ' + (newId ? '@' + newId : '未设置')]).then(function(){
+        document.getElementById('accountOv').classList.remove('show');
+        openSet();
+      });
+    };
+    if(newId){
+      sb.from('profiles').select('user_id').eq('login_id', newId).maybeSingle()
+        .then(function(res){
+          if(res.data && res.data.user_id !== user.id){
+            errEl.textContent = '这个唯一号已经被用了，换一个吧';
+            return;
+          }
+          ask();
+        })
+        .catch(function(){ errEl.textContent = '网络错误，请重试'; });
+    } else {
+      ask();
+    }
   });
 
   document.getElementById('drawLimitBack').addEventListener('click', function(){
@@ -1267,12 +1290,9 @@
     }
     var errEl = document.getElementById('drawLimitErr');
     errEl.textContent = '';
-    askSaveConfirm(function(){
-      maxDraws = v;
-      saveCloud();
+    submitSettingsRequest({ max_draws: v }, ['每天抽奖次数：' + maxDraws + ' 次 → ' + v + ' 次']).then(function(){
       document.getElementById('drawLimitOv').classList.remove('show');
       openSet();
-      updateStatus();
     });
   });
 
@@ -1288,10 +1308,8 @@
     opts.forEach(function(o){ var v=parseInt(o.v)||0, w=parseInt(o.w)||1; if(v>0&&w>0) clean.push({v:v,w:w}); });
     if(clean.length<2){ alert('至少要有两档'); return; }
     if(clean.length>10) clean=clean.slice(0,10);
-    askSaveConfirm(function(){
-      opts=clean;
-      setupCanvas(); buildWheel(-1); draw(angle);
-      saveCloud();
+    var vals = clean.map(function(o){ return o.v; }).join(' / ');
+    submitSettingsRequest({ opts: clean }, ['积分档位：改成 ' + clean.length + ' 档（' + vals + ' 分）']).then(function(){
       document.getElementById('pointsOv').classList.remove('show');
       openSet();
     });
@@ -1308,10 +1326,8 @@
     var cleanR=[];
     rewards.forEach(function(r){ var name=(r.name||'').trim(); var cost=parseInt(r.cost)||0; if(name && cost>0) cleanR.push({name:name, cost:cost}); });
     if(cleanR.length>20) cleanR=cleanR.slice(0,20);
-    askSaveConfirm(function(){
-      rewards=cleanR;
-      saveCloud();
-      updateExchangeBtn();
+    var rwNames = cleanR.slice(0,3).map(function(r){ return r.name; }).join('、') + (cleanR.length > 3 ? ' 等' : '');
+    submitSettingsRequest({ rewards: cleanR }, ['奖励选项：改成 ' + cleanR.length + ' 个（' + rwNames + '）']).then(function(){
       document.getElementById('rewardsOv').classList.remove('show');
       openSet();
     });
@@ -1655,6 +1671,7 @@
               opts: s.opts || DEFAULT_OPTS,
               max_draws: typeof s.max_draws === 'number' ? s.max_draws : DEFAULT_MAX_DRAWS,
               spin_speed: s.spin_speed || 'normal',
+              pending: (s.history || []).filter(function(h){ return h && h.__req; })[0] || null,
               updated_at: p.updated_at || s.updated_at || ''
             };
           });
@@ -1690,6 +1707,7 @@
           '<div class="nm">'+escapeHtml(u.baby_name || '（未设置名字）')+'</div>'+
           '<div class="sub">'+sub.join(' · ')+'</div>'+
         '</div>'+
+        (u.pending ? '<div class="vp-pend-badge">待审核</div>' : '')+
         '<div class="pts">'+u.total_points+'<small> 分</small></div>'+
       '</div>';
     }).join('');
@@ -1703,6 +1721,79 @@
 
   var vipCurrentUser = null;
   var vipOptsDraft = [];
+
+  /* ---- 待审核的设置修改 ---- */
+  function renderVipPending(u){
+    var box = document.getElementById('vipDPending');
+    if(!box) return;
+    var req = u.pending;
+    if(!req){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.style.display = 'block';
+    var labels = (req.labels && req.labels.length) ? req.labels : ['（没有具体内容）'];
+    box.innerHTML = '<div class="vpp-head">🔔 待审核的设置修改<span class="vpp-by">' + escapeHtml(req.by || '') + ' 提交</span></div>' +
+      '<div class="vpp-list">' + labels.map(function(l){ return '<div class="vpp-item">' + escapeHtml(l) + '</div>'; }).join('') + '</div>' +
+      '<div class="vpp-btns"><button class="vpp-ok" id="vipDApprove">✅ 同意，立即生效</button>' +
+      '<button class="vpp-no" id="vipDReject">不同意</button></div>' +
+      '<div class="vpp-err" id="vipDPendingErr"></div>';
+    document.getElementById('vipDApprove').addEventListener('click', function(){ approveVipPending(u, this); });
+    document.getElementById('vipDReject').addEventListener('click', function(){ rejectVipPending(u, this); });
+  }
+  function approveVipPending(u, btn){
+    var req = u.pending; if(!req) return;
+    var items = req.items || {};
+    var errEl = document.getElementById('vipDPendingErr');
+    if(errEl) errEl.textContent = '';
+    var pPatch = {}, sPatch = {};
+    if(items.baby_name !== undefined) pPatch.baby_name = items.baby_name;
+    if(items.login_id !== undefined) pPatch.login_id = items.login_id || null;
+    if(items.max_draws !== undefined) sPatch.max_draws = items.max_draws;
+    if(items.spin_speed !== undefined) sPatch.spin_speed = items.spin_speed;
+    if(items.opts !== undefined) sPatch.opts = items.opts;
+    if(items.rewards !== undefined) sPatch.rewards = items.rewards;
+    var newHist = dropPending(u.history);
+    var old = btn.textContent; btn.disabled = true; btn.textContent = '处理中…';
+    var fail = function(msg){ btn.disabled = false; btn.textContent = old; if(errEl) errEl.textContent = msg; };
+    var checkId = Promise.resolve();
+    if(pPatch.login_id){
+      checkId = sb.from('profiles').select('user_id').eq('login_id', pPatch.login_id).maybeSingle().then(function(res){
+        if(res.data && res.data.user_id !== u.user_id) throw new Error('这个唯一号已经被别人用了');
+      });
+    }
+    return checkId.then(function(){
+      if(!Object.keys(pPatch).length) return null;
+      pPatch.updated_at = new Date().toISOString();
+      return sb.from('profiles').update(pPatch).eq('user_id', u.user_id).then(function(r){ if(r.error) throw r.error; });
+    }).then(function(){
+      var patch = { user_id: u.user_id, history: newHist, updated_at: new Date().toISOString() };
+      Object.keys(sPatch).forEach(function(k){ patch[k] = sPatch[k]; });
+      return sb.from('scores').upsert(patch).then(function(r){ if(r.error) throw r.error; });
+    }).then(function(){
+      btn.disabled = false; btn.textContent = old;
+      document.getElementById('vipDetailOv').classList.remove('show');
+      vipCurrentUser = null;
+      vipLoadUsers();
+      showNetworkMsg('已同意，设置改动已生效', 'info');
+    }).catch(function(e){ fail('同意失败：' + ((e && e.message) || '网络错误')); });
+  }
+  function rejectVipPending(u, btn){
+    var req = u.pending; if(!req) return;
+    var errEl = document.getElementById('vipDPendingErr');
+    if(errEl) errEl.textContent = '';
+    var newHist = dropPending(u.history);
+    var old = btn.textContent; btn.disabled = true; btn.textContent = '处理中…';
+    return sb.from('scores').upsert({ user_id: u.user_id, history: newHist, updated_at: new Date().toISOString() }).then(function(r){
+      btn.disabled = false; btn.textContent = old;
+      if(r.error){ if(errEl) errEl.textContent = '操作失败：' + r.error.message; return; }
+      document.getElementById('vipDetailOv').classList.remove('show');
+      vipCurrentUser = null;
+      vipLoadUsers();
+      showNetworkMsg('已驳回这次修改', 'info');
+    }, function(){
+      btn.disabled = false; btn.textContent = old;
+      if(errEl) errEl.textContent = '网络错误，请重试';
+    });
+  }
+
   var vipRewardsDraft = [];
 
   // 渲染积分档位可视化编辑器
@@ -1798,6 +1889,7 @@
     if(u.email) sub.push(u.email);
     if(u.is_vip) sub.push('VIP');
     document.getElementById('vipDSub').textContent = sub.join(' · ');
+    renderVipPending(u);
 
     document.getElementById('vipDNameInput').value = u.baby_name || '';
     document.getElementById('vipDLoginIdInput').value = u.login_id || '';
@@ -1817,7 +1909,7 @@
     renderVipRewards();
 
     var hbox = document.getElementById('vipDHist');
-    var list = (u.history || []).slice(0, 50);
+    var list = dropPending(u.history).slice(0, 50);
     if(!list.length){
       hbox.innerHTML = '<div style="color:#94a3b8;font-size:13px;padding:8px;">还没有记录</div>';
     } else {
@@ -2309,7 +2401,7 @@
       try {
         sb.from('scores').upsert({
           user_id: user.id, total_points: totalPoints, history: hist,
-          today: today, today_note: todayNote, rewards: rewards, opts: opts, max_draws: maxDraws, spin_speed: spinSpeed,
+          today: today, today_note: todayNote,
           updated_at: new Date().toISOString()
         }).then(doSignOut).catch(doSignOut);
       } catch(e) { doSignOut(); }

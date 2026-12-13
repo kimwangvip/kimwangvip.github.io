@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffd43b'/%3E%3Ctext x='32' y='42' font-size='30' text-anchor='middle' fill='%23fff' font-family='Arial' font-weight='bold'%3E%E5%88%86%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://miaoda.feishu.cn">
 <link href="https://miaoda.feishu.cn/fonts/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/common.css?v=2.33">
+<link rel="stylesheet" href="assets/css/common.css?v=2.34">
 <style>
   :root{
     --bg1:#c8ecff; --bg2:#fff7e6;
@@ -574,6 +574,43 @@
   }
   .vp-close:hover{background:#f1f5f9; color:#0f172a;}
   .vp-body{padding:18px 22px; overflow-y:auto; flex:1;}
+  /* ---- 待审核卡片 ---- */
+  .vp-pend-badge{
+    flex:none; font-size:12px; font-weight:700; color:#b45309;
+    background:#fef3c7; border:1px solid #fde68a; border-radius:8px; padding:3px 8px;
+  }
+  .set-pending{
+    text-align:left; font-size:13px; line-height:1.5; color:#92400e;
+    background:#fffbeb; border:1px solid #fde68a; border-radius:11px;
+    padding:10px 12px; margin:0 0 14px;
+  }
+  .set-pending b{color:#b45309;}
+  .vp-pending{
+    margin:14px 22px 0; padding:14px 16px;
+    background:#fffbeb; border:1px solid #fde68a; border-radius:14px;
+  }
+  .vpp-head{
+    font-size:15px; font-weight:700; color:#92400e; text-align:left;
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  }
+  .vpp-by{font-size:12px; font-weight:400; color:#b45309;}
+  .vpp-list{margin-top:10px; text-align:left;}
+  .vpp-item{
+    font-size:14px; color:#78350f; line-height:1.5;
+    background:#fff; border:1px solid #fde68a; border-radius:9px;
+    padding:7px 10px; margin-bottom:6px; word-break:break-all;
+  }
+  .vpp-btns{display:flex; gap:10px; margin-top:10px;}
+  .vpp-ok,.vpp-no{
+    flex:1; border:none; border-radius:10px; padding:11px 8px;
+    font-size:15px; font-weight:700; cursor:pointer;
+  }
+  .vpp-ok{background:#16a34a; color:#fff;}
+  .vpp-ok:active{background:#15803d;}
+  .vpp-no{background:#fff; color:#b91c1c; border:1px solid #fecaca;}
+  .vpp-no:active{background:#fef2f2;}
+  .vpp-ok:disabled,.vpp-no:disabled{opacity:.6; cursor:default;}
+  .vpp-err{font-size:12px; color:#dc2626; margin-top:8px; min-height:14px; text-align:left;}
   .vp-sec{margin-bottom:20px;}
   .vp-sec-title{
     font-size:13px; font-weight:600; color:#334155; margin-bottom:10px;
@@ -865,6 +902,7 @@
       </div>
       <button class="vp-close" id="vipDClose">×</button>
     </div>
+    <div class="vp-pending" id="vipDPending" style="display:none;"></div>
 
     <div class="vp-body">
       <!-- 基础信息 -->
@@ -999,6 +1037,7 @@
 <div class="overlay" id="setOv">
   <div class="panel">
     <h2>设置</h2>
+    <div class="set-pending" id="setPending" style="display:none;"></div>
     <div class="menu">
       <button class="mitem" id="mBabyName">
         <span class="mico">🧸</span>
@@ -1058,7 +1097,7 @@
       <button class="mitem" id="mAbout">
         <span class="mico">ℹ️</span>
         <span class="mtxt">关于</span>
-        <span class="mval" id="mAboutVal">v2.33</span>
+        <span class="mval" id="mAboutVal">v2.34</span>
         <span class="marrow">›</span>
       </button>
     </div>
@@ -1198,8 +1237,8 @@
   <div class="panel">
     <h2>关于</h2>
     <div class="about-info">
-      <div class="ver" id="aboutVer">v2.33</div>
-      <div class="date" id="aboutDate">2026-11-25</div>
+      <div class="ver" id="aboutVer">v2.34</div>
+      <div class="date" id="aboutDate">2026-12-13</div>
       
       <!-- 新增的统计行 -->
       <div class="about-stats" style="margin: 12px 0; background: #fff3cd; border: 1.5px dashed #ffe08a; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 600; color: #8a6a1a; display: flex; justify-content: center; gap: 20px;">
@@ -1328,7 +1367,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/common.js?v=2.33"></script>
-<script src="assets/js/index.js?v=2.33"></script>
+<script src="assets/js/common.js?v=2.34"></script>
+<script src="assets/js/index.js?v=2.34"></script>
 </body>
 </html>
