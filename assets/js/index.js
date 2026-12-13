@@ -1,7 +1,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION = 'v2.32';
+  var APP_VERSION = 'v2.33';
   var APP_DATE = '2026-11-25';
 
   var SUPABASE_URL = 'https://oykyjwiwukidpchbbnnf.supabase.co';
@@ -835,43 +835,15 @@
     }
   });
 
-  var saveConfirmAnswer = 0;
-  var saveConfirmCallback = null;
-
-  function askSaveConfirm(cb){
-    var a = 1 + Math.floor(Math.random()*9);
-    var b = 1 + Math.floor(Math.random()*9);
-    saveConfirmAnswer = a + b;
-    saveConfirmCallback = cb;
-    document.getElementById('saveConfirmEq').textContent = a + ' + ' + b + ' = ?';
-    document.getElementById('saveConfirmInput').value = '';
-    document.getElementById('saveConfirmErr').textContent = '';
-    document.getElementById('saveConfirmOv').classList.add('show');
-    setTimeout(function(){ document.getElementById('saveConfirmInput').focus(); }, 100);
+  /* 设置类操作只允许管理员（VIP）账号或测试账号 Test 修改，不再用算术题验证 */
+  function canManageSettings(){
+    return isVip || String(loginId || '').toLowerCase() === 'test';
   }
-  document.getElementById('saveConfirmYes').addEventListener('click', function(){
-    var v = parseInt(document.getElementById('saveConfirmInput').value);
-    if(v === saveConfirmAnswer){
-      document.getElementById('saveConfirmOv').classList.remove('show');
-      var cb = saveConfirmCallback;
-      saveConfirmCallback = null;
-      if(typeof cb === 'function') cb();
-    } else {
-      document.getElementById('saveConfirmErr').textContent = '答案不对，再试试';
-      document.getElementById('saveConfirmInput').value = '';
-      document.getElementById('saveConfirmInput').focus();
-    }
-  });
-  document.getElementById('saveConfirmNo').addEventListener('click', function(){
-    document.getElementById('saveConfirmOv').classList.remove('show');
-    saveConfirmCallback = null;
-  });
-  document.getElementById('saveConfirmInput').addEventListener('keydown', function(e){
-    if(e.key === 'Enter') document.getElementById('saveConfirmYes').click();
-  });
-  document.getElementById('saveConfirmOv').addEventListener('click', function(e){
-    if(e.target === this){ this.classList.remove('show'); saveConfirmCallback = null; }
-  });
+  var SETTING_DENY_TIP = '这项设置需要管理员（VIP）账号才能修改。\n可以让管理员登录后帮你改，或者用测试账号 Test。';
+  function askSaveConfirm(cb){
+    if(!canManageSettings()){ alert(SETTING_DENY_TIP); return; }
+    if(typeof cb === 'function') cb();
+  }
 
   function resetPoints(){
     document.getElementById('resetPwInput').value = '';
@@ -1016,6 +988,7 @@
   });
 
   function openSet(){
+    if(!canManageSettings()){ alert(SETTING_DENY_TIP); return; }
     refreshMenuValues();
     document.getElementById('setOv').classList.add('show');
   }
